@@ -7,3 +7,5 @@ target/
 
 npm/*/*.node
 npm/*/LICENSE
+
+CLAUDE.local.md

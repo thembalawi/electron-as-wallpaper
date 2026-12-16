@@ -151,7 +151,23 @@ Version 3 is a rewrite on the Rust core [as-wallpaper](https://github.com/themba
 
 [examples/demo](examples/demo/index.js) carries every control (monitor picker, pin, input, transparent, visibility, desktop icons, repaint, start without hardware acceleration), a status line with the desktop mode and where the icons sit, and recreation after `lost`. From the repository root, build once with `bun run build:native` and `bun run build` (Rust needed for the addon), fetch Electron's binary once with `bun node_modules/electron/install.js`, then run `bunx --bun electron examples/demo/index.js`. It opens real windows and puts one behind your desktop icons.
 
-Building and testing from source: [CONTRIBUTING.md](CONTRIBUTING.md).
+## Contributing
+
+You need Bun, Rust and the core [as-wallpaper](https://github.com/thembalawi/as-wallpaper) cloned beside this repository:
+
+```bash
+git clone https://github.com/thembalawi/as-wallpaper ../as-wallpaper
+bun install
+bun run verify
+```
+
+`bun run verify` runs every check a pull request must pass: Rust format, Clippy and tests, the native build for your system, types, lint, the build, the tests, a load of the addon, and the packed tarballs. Run `cargo fmt --all` and `bun run fix` last.
+
+- A change to how a window becomes a wallpaper belongs in as-wallpaper; this repository maps it to Electron.
+- The package keeps no runtime dependencies.
+- The sentence near the top of this README on which systems the package ships for stays as it is, and no other doc names a system.
+- Update this README when behaviour changes, and `CHANGELOG.md` when users see the change.
+- A commit message is one line saying what and why. A pull request holds one change.
 
 ## Use with AI
 
