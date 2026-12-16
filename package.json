@@ -1,61 +1,91 @@
 {
-  "name": "electron-as-wallpaper",
-  "version": "2.0.3",
-  "author": {
-    "name": "meslzy",
-    "email": "i@meslzy.com",
-    "url": "https://meslzy.com/"
-  },
-  "description": "set your electron window as wallpaper behind desktop icons",
-  "repository": "github:meslzy/electron-as-wallpaper",
-  "bugs": {
-    "url": "https://github.com/meslzy/electron-as-wallpaper/issues"
-  },
-  "homepage": "https://github.com/meslzy/electron-as-wallpaper",
-  "publishConfig": {
-    "access": "public"
-  },
-  "keywords": [
-    "electron",
-    "wallpaper"
-  ],
-  "types": "dist/main.d.ts",
-  "main": "dist/main.cjs",
-  "module": "dist/main.js",
-  "exports": {
-    ".": {
-      "import": "./dist/main.js",
-      "require": "./dist/main.cjs"
-    }
-  },
-  "type": "module",
-  "scripts": {
-    "watch": "tsup --watch",
-    "build": "tsup",
-    "neon:build": "cargo-cp-artifact -nc build/neon.node -- cargo build --message-format=json-render-diagnostics",
-    "neon:release": "npm run neon:build -- --release",
-    "install": "npm run neon:release",
-    "prepublishOnly": "npm run build"
-  },
-  "dependencies": {
-    "bindings": "^1.5.0",
-    "cargo-cp-artifact": "^0.1.9"
-  },
-  "devDependencies": {
-    "@meslzy/eslint": "^2.0.0",
-    "@meslzy/tsconfig": "^0.2.8",
-    "@types/bindings": "^1.5.5",
-    "@types/node": "^22.10.4",
-    "electron": "^33.2.1",
-    "eslint": "^9.17.0",
-    "tsup": "^8.3.5",
-    "typescript": "^5.7.2"
-  },
-  "files": [
-    "dist",
-    "src",
-    "Cargo.toml",
-    "license"
-  ],
-  "license": "mit"
+	"name": "electron-as-wallpaper",
+	"version": "3.0.0",
+	"author": "mbalawi (https://mbalawi.com)",
+	"description": "Set an Electron window as the desktop wallpaper, behind the icons, with mouse and keyboard input",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/thembalawi/electron-as-wallpaper.git"
+	},
+	"bugs": {
+		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
+	},
+	"homepage": "https://mbalawi.com/electron-as-wallpaper",
+	"license": "MIT",
+	"keywords": [
+		"electron",
+		"wallpaper",
+		"live-wallpaper",
+		"desktop",
+		"napi-rs"
+	],
+	"type": "module",
+	"main": "./dist/main.cjs",
+	"types": "./dist/main.d.ts",
+	"exports": {
+		".": {
+			"import": {
+				"types": "./dist/main.d.ts",
+				"default": "./dist/main.js"
+			},
+			"require": {
+				"types": "./dist/main.d.cts",
+				"default": "./dist/main.cjs"
+			}
+		},
+		"./reference.json": "./dist/reference.json",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist",
+		"skills"
+	],
+	"napi": {
+		"binaryName": "electron-as-wallpaper",
+		"targets": [
+			"x86_64-pc-windows-msvc",
+			"aarch64-pc-windows-msvc",
+			"x86_64-unknown-linux-gnu",
+			"aarch64-apple-darwin",
+			"x86_64-apple-darwin"
+		]
+	},
+	"scripts": {
+		"build": "bun scripts/build.ts && bun scripts/reference.ts",
+		"build:native": "bun scripts/build-native.ts",
+		"skill": "bun scripts/skill.ts",
+		"typecheck": "bunx --bun tsc --noEmit && bunx --bun tsc --noEmit -p examples/docs",
+		"lint": "bunx --bun biome check .",
+		"fix": "bunx --bun biome check --write .",
+		"test": "bun test",
+		"smoke": "bun scripts/smoke.ts",
+		"pack:all": "bun scripts/pack.ts",
+		"check-pack": "bun scripts/check-pack.ts target/pack",
+		"install-check": "bun scripts/install-check.ts",
+		"check:rust": "cargo clippy --all-targets -- -D warnings && cargo test",
+		"check:js": "bun run build:native && bun run typecheck && bun run lint && bun run build && bun test && bun run smoke && bun run pack:all && bun run check-pack && bun run install-check",
+		"verify": "cargo fmt --all --check && bun run check:rust && bun run check:js",
+		"prepublishOnly": "bun run build"
+	},
+	"peerDependencies": {
+		"electron": ">=45.0.0"
+	},
+	"optionalDependencies": {
+		"@mbalawi/electron-as-wallpaper-win32-x64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-linux-x64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.5.10",
+		"@napi-rs/cli": "3.12.0",
+		"@types/bun": "1.4.5",
+		"@types/node": "24.19.5",
+		"electron": "45.7.0",
+		"typescript": "6.0.3"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
 }

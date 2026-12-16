@@ -1,0 +1,29 @@
+{
+	"name": "@mbalawi/electron-as-wallpaper-darwin-x64",
+	"version": "3.0.0",
+	"author": "mbalawi (https://mbalawi.com)",
+	"description": "Prebuilt native addon of electron-as-wallpaper, the darwin-x64 build",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/thembalawi/electron-as-wallpaper.git",
+		"directory": "npm/darwin-x64"
+	},
+	"bugs": {
+		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
+	},
+	"homepage": "https://mbalawi.com/electron-as-wallpaper",
+	"license": "MIT",
+	"os": [
+		"darwin"
+	],
+	"cpu": [
+		"x64"
+	],
+	"main": "electron-as-wallpaper.darwin-x64.node",
+	"files": [
+		"electron-as-wallpaper.darwin-x64.node"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

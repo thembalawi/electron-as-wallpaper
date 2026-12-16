@@ -1,0 +1,29 @@
+{
+	"name": "@mbalawi/electron-as-wallpaper-win32-arm64",
+	"version": "3.0.0",
+	"author": "mbalawi (https://mbalawi.com)",
+	"description": "Prebuilt native addon of electron-as-wallpaper, the win32-arm64 build",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/thembalawi/electron-as-wallpaper.git",
+		"directory": "npm/win32-arm64"
+	},
+	"bugs": {
+		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
+	},
+	"homepage": "https://mbalawi.com/electron-as-wallpaper",
+	"license": "MIT",
+	"os": [
+		"win32"
+	],
+	"cpu": [
+		"arm64"
+	],
+	"main": "electron-as-wallpaper.win32-arm64-msvc.node",
+	"files": [
+		"electron-as-wallpaper.win32-arm64-msvc.node"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

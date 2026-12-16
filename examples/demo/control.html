@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'"
+			http-equiv="Content-Security-Policy"
+		/>
+		<title>electron-as-wallpaper demo</title>
+		<style>
+		body {
+			margin: 12px;
+			font:
+				13px system-ui,
+				sans-serif;
+			color: #222;
+		}
+		fieldset {
+			margin: 0 0 10px;
+			border: 1px solid #ccc;
+			border-radius: 6px;
+		}
+		legend {
+			font-weight: 600;
+		}
+		button {
+			padding: 4px 10px;
+			margin: 2px 4px 2px 0;
+		}
+		table {
+			width: 100%;
+			border-collapse: collapse;
+		}
+		td,
+		th {
+			padding: 2px 6px;
+			text-align: left;
+			border-bottom: 1px solid #eee;
+		}
+		.hidden {
+			color: #b00;
+		}
+		.visible {
+			color: #070;
+		}
+		#status,
+		#log {
+			font: 11px monospace;
+		}
+		#log {
+			height: 160px;
+			padding: 4px;
+			overflow: auto;
+			white-space: pre-wrap;
+			background: #f6f6f6;
+		}
+		</style>
+	</head>
+	<body>
+		<fieldset>
+			<legend>Status</legend>
+			<div id="status"></div>
+		</fieldset>
+
+		<fieldset>
+			<legend>Attach</legend>
+			<label>Placement <select id="placement"></select></label>
+			<div>
+				<button
+					id="attach"
+					type="button"
+				>
+					Attach
+				</button>
+				<button
+					id="detach"
+					type="button"
+				>
+					Detach
+				</button>
+			</div>
+		</fieldset>
+
+		<fieldset>
+			<legend>Level</legend>
+			<button
+				id="pin"
+				type="button"
+			>
+				Pin
+			</button>
+			<button
+				id="unpin"
+				type="button"
+			>
+				Unpin
+			</button>
+		</fieldset>
+
+		<fieldset>
+			<legend>Input</legend>
+			<label
+				><input
+					checked
+					id="mouse"
+					type="checkbox"
+				/>
+				mouse</label
+			>
+			<label
+				><input
+					checked
+					id="keyboard"
+					type="checkbox"
+				/>
+				keyboard</label
+			>
+		</fieldset>
+
+		<fieldset>
+			<legend>Desktop</legend>
+			<button
+				id="icons-show"
+				type="button"
+			>
+				Show icons
+			</button>
+			<button
+				id="icons-hide"
+				type="button"
+			>
+				Hide icons
+			</button>
+			<button
+				id="repaint"
+				type="button"
+			>
+				Repaint
+			</button>
+			<button
+				id="dump"
+				type="button"
+			>
+				Dump desktop
+			</button>
+		</fieldset>
+
+		<fieldset>
+			<legend>Visibility</legend>
+			<table>
+				<thead>
+					<tr>
+						<th>Monitor</th>
+						<th>State</th>
+						<th>Reasons</th>
+						<th>Wallpapers</th>
+					</tr>
+				</thead>
+				<tbody id="visibility"></tbody>
+			</table>
+		</fieldset>
+
+		<div id="log"></div>
+
+		<fieldset>
+			<legend>Only in Electron</legend>
+			<label
+				><input
+					id="transparent"
+					type="checkbox"
+				/>
+				transparent</label
+			>
+			<button
+				id="relaunch"
+				type="button"
+			></button>
+		</fieldset>
+
+		<script>
+		const $ = (id) => document.getElementById(id);
+		let current = null;
+		let optionsKey = "";
+		let seeded = false;
+
+		function render(status) {
+			current = status;
+
+			const options = [
+				[
+					"keep",
+					"keep (current rect)",
+				],
+				[
+					"primary",
+					"primary monitor",
+				],
+				[
+					"span",
+					"all monitors",
+				],
+			];
+			status.monitors.forEach((m, i) => {
+				options.push([
+					String(i),
+					`#${i} ${m.device} ${m.rect.width}x${m.rect.height} at ${m.rect.x},${m.rect.y} x${m.scale}${m.primary ? " (primary)" : ""}`,
+				]);
+			});
+			const key = JSON.stringify(options);
+			const select = $("placement");
+			if (key !== optionsKey) {
+				optionsKey = key;
+				const chosen = select.value || status.wanted.placement;
+				select.replaceChildren();
+				for (const [value, label] of options) {
+					const option = document.createElement("option");
+					option.value = value;
+					option.textContent = label;
+					select.append(option);
+				}
+				select.value = options.some(([v]) => v === chosen) ? chosen : "keep";
+			}
+
+			if (!seeded) {
+				seeded = true;
+				$("transparent").checked = status.wanted.transparent;
+				$("mouse").checked = status.wanted.forwardMouseInput;
+				$("keyboard").checked = status.wanted.forwardKeyboardInput;
+			}
+			$("relaunch").textContent = status.hardwareAcceleration
+				? "Restart without hardware acceleration"
+				: "Restart with hardware acceleration";
+
+			const rows = $("visibility");
+			rows.replaceChildren();
+			for (const v of status.visibility) {
+				const tr = document.createElement("tr");
+				for (const [text, cls] of [
+					[
+						v.monitor,
+					],
+					[
+						v.visible ? "visible" : "hidden",
+						v.visible ? "visible" : "hidden",
+					],
+					[
+						v.reasons.join(", ") || "-",
+					],
+					[
+						String(v.windows),
+					],
+				]) {
+					const td = document.createElement("td");
+					td.textContent = text;
+					if (cls) {
+						td.className = cls;
+					}
+					tr.append(td);
+				}
+				rows.append(tr);
+			}
+
+			const level = status.state ? (status.state.level === "pinned" ? "pinned" : "normal") : "-";
+			const { mode, icons } = status.capabilities;
+			$("status").textContent =
+				`attached: ${status.attached ? "yes" : "no"}  level: ${level}  `
+				+ `icons: ${status.iconsVisible ? "shown" : "hidden"}  desktop: ${mode ?? "unknown"}, icons ${icons}`;
+		}
+
+		function log(line) {
+			const el = $("log");
+			el.textContent += `${line}\n`;
+			el.scrollTop = el.scrollHeight;
+		}
+
+		async function call(channel, ...args) {
+			const reply = await window.demo.call(channel, ...args);
+			render(reply.status);
+			return reply;
+		}
+
+		$("attach").onclick = () =>
+			call("attach", {
+				placement: $("placement").value,
+				transparent: $("transparent").checked,
+				forwardMouseInput: $("mouse").checked,
+				forwardKeyboardInput: $("keyboard").checked,
+			});
+		$("detach").onclick = () => call("detach");
+		$("pin").onclick = () => call("pin");
+		$("unpin").onclick = () => call("unpin");
+		const input = () =>
+			call("input", {
+				mouse: $("mouse").checked,
+				keyboard: $("keyboard").checked,
+			});
+		$("mouse").onchange = input;
+		$("keyboard").onchange = input;
+		$("icons-show").onclick = () => call("icons", true);
+		$("icons-hide").onclick = () => call("icons", false);
+		$("repaint").onclick = () => call("repaint");
+		$("dump").onclick = async () => {
+			const reply = await call("dump");
+			if (reply.ok) {
+				log(reply.value);
+			}
+		};
+		$("transparent").onchange = () => call("transparent", $("transparent").checked);
+		$("relaunch").onclick = () => call("relaunch", current?.hardwareAcceleration ?? true);
+
+		window.demo.onLog(log);
+		window.demo.onStatus(render);
+		call("status");
+		setInterval(() => call("status"), 2000);
+		</script>
+	</body>
+</html>

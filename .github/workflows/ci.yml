@@ -1,0 +1,230 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows:
+    name: Windows (Rust ${{ matrix.toolchain }})
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.93.0", "stable"]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: electron-as-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: electron-as-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: thembalawi/as-wallpaper
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Rust toolchain
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$TOOLCHAIN" --profile minimal -c rustfmt,clippy -t x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+          rustup default "$TOOLCHAIN"
+          rustc --version
+        timeout-minutes: 10
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: electron-as-wallpaper
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      # rustfmt output can differ between releases; stable is the reference.
+      - name: Format
+        if: matrix.toolchain == 'stable'
+        run: cargo fmt --all --check
+        timeout-minutes: 2
+
+      - name: Clippy and cargo test
+        run: bun run check:rust
+        timeout-minutes: 15
+
+      - name: Build, test and pack
+        run: bun run check:js
+        timeout-minutes: 25
+
+  # An Ubuntu 20.04 container pinned by digest: the addon links against glibc 2.31, the glibc of the sysroot
+  # Chromium builds against, and a newer runner could raise its symbol versions.
+  linux:
+    name: Linux x64 (Rust ${{ matrix.toolchain }})
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.93.0", "stable"]
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
+    timeout-minutes: 40
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+        working-directory: electron-as-wallpaper
+    steps:
+      # git for the checkout, unzip for setup-bun, gcc as Rust's linker, an X display for the smoke load.
+      - name: Container packages
+        working-directory: /
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip gcc libc6-dev binutils \
+            xvfb xauth xkb-data x11-xkb-utils
+        timeout-minutes: 10
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: electron-as-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: thembalawi/as-wallpaper
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Rust toolchain
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$TOOLCHAIN" -c clippy
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+        timeout-minutes: 10
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: electron-as-wallpaper
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Clippy and cargo test
+        run: bun run check:rust
+        timeout-minutes: 15
+
+      - name: Build, test and pack
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" bun run check:js
+        timeout-minutes: 25
+
+      - name: The addon asks for no newer glibc than the container's
+        env:
+          GLIBC_FLOOR: "2.31"
+        run: |
+          set -euo pipefail
+          newest=$(objdump -T npm/linux-x64/electron-as-wallpaper.linux-x64-gnu.node | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -1)
+          echo "newest glibc symbol version: ${newest:-none}"
+          if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$newest" "$GLIBC_FLOOR" | sort -V | tail -1)" != "$GLIBC_FLOOR" ]; then
+            echo "::error::the addon needs glibc $newest, newer than $GLIBC_FLOOR"
+            exit 1
+          fi
+        timeout-minutes: 2
+
+  macos:
+    name: macOS (Rust ${{ matrix.toolchain }})
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.93.0", "stable"]
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: electron-as-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: electron-as-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: thembalawi/as-wallpaper
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Rust toolchain
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$TOOLCHAIN" --profile minimal -c clippy -t aarch64-apple-darwin,x86_64-apple-darwin
+          rustup default "$TOOLCHAIN"
+          rustc --version
+        timeout-minutes: 10
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: electron-as-wallpaper
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Clippy and cargo test
+        run: bun run check:rust
+        timeout-minutes: 15
+
+      - name: Build, test and pack
+        run: bun run check:js
+        timeout-minutes: 25
+
+  ci:
+    if: always()
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          WINDOWS: ${{ needs.windows.result }}
+          LINUX: ${{ needs.linux.result }}
+          MACOS: ${{ needs.macos.result }}
+        run: |
+          echo "windows: $WINDOWS"
+          echo "linux: $LINUX"
+          echo "macos: $MACOS"
+          test "$WINDOWS" = success
+          test "$LINUX" = success
+          test "$MACOS" = success

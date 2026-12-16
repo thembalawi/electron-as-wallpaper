@@ -1,13 +1,9 @@
-# ide
-.idea/
-.vscode/
-
-# node
 node_modules/
-
-# build
-build/
 dist/
+*.tgz
+.claude/settings.local.json
 
-# Rust
 target/
+
+npm/*/*.node
+npm/*/LICENSE

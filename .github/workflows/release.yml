@@ -1,0 +1,811 @@
+name: Release
+
+# npm has no trusted publisher for a package that does not exist yet, so the first version is published by
+# hand from the tarballs this run uploads (the Mac addons are built only here); then this workflow takes over.
+# A version published by hand has no provenance, so it is never tagged here.
+# No dependency code runs while the publish identity exists: the publish job has no checkout and no install,
+# and its npm is the one bundled with the pinned Node.
+# The build jobs check the core out at its tag v<version>, the exact version Cargo.toml names beside its path,
+# so the addon ships on a released core; ci.yml keeps the core's main.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PACKAGE: electron-as-wallpaper
+  PLATFORM_KEYS: win32-x64 win32-arm64 linux-x64 darwin-arm64 darwin-x64
+  PLATFORM_PREFIX: "@mbalawi/electron-as-wallpaper-"
+  PLATFORM_STEM: mbalawi-electron-as-wallpaper-
+  PACKAGE_URL: electron-as-wallpaper
+  TARBALL_STEM: electron-as-wallpaper
+  CORE_REPOSITORY: thembalawi/as-wallpaper
+  # npm is used only in the publish job. Trusted publishing needs npm 11.5.1+ and Node 22.14.0+; this Node
+  # bundles exactly NPM_VERSION.
+  NODE_VERSION: 26.15.0
+  NPM_VERSION: 11.21.3
+  RUST_TOOLCHAIN: "1.93.0"
+  GLIBC_FLOOR: "2.31"
+
+jobs:
+  version:
+    name: version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.compare.outputs.version }}
+      core: ${{ steps.compare.outputs.core }}
+      build: ${{ steps.compare.outputs.build }}
+      publish: ${{ steps.compare.outputs.publish }}
+      release: ${{ steps.compare.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            npm/win32-x64/package.json
+            npm/win32-arm64/package.json
+            npm/linux-x64/package.json
+            npm/darwin-arm64/package.json
+            npm/darwin-x64/package.json
+            Cargo.toml
+            build.rs
+            src/lib.rs
+          sparse-checkout-cone-mode: false
+
+      - name: Compare the packages with npm and GitHub
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          check_name() {
+            local actual
+            actual=$(jq -r .name "$1")
+            if [ "$actual" != "$2" ]; then
+              echo "::error::$1 name is '$actual', expected '$2'"
+              exit 1
+            fi
+          }
+          check_name package.json "$PACKAGE"
+          for key in $PLATFORM_KEYS; do
+            check_name "npm/$key/package.json" "$PLATFORM_PREFIX$key"
+          done
+
+          version=$(jq -r .version package.json)
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::package.json version '$version' is not a plain x.y.z release"
+            exit 1
+          fi
+
+          for key in $PLATFORM_KEYS; do
+            if [ "$(jq -r .version "npm/$key/package.json")" != "$version" ]; then
+              echo "::error::npm/$key/package.json is not at $version"
+              exit 1
+            fi
+            name="$PLATFORM_PREFIX$key"
+            if [ "$(jq -r --arg n "$name" '.optionalDependencies[$n] // ""' package.json)" != "$version" ]; then
+              echo "::error::optionalDependencies does not pin $name to $version"
+              exit 1
+            fi
+          done
+          crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$crate" != "$version" ]; then
+            echo "::error::Cargo.toml is at '$crate', not $version"
+            exit 1
+          fi
+
+          core_req=$(cargo metadata --no-deps --format-version 1 |
+            jq -r '[.packages[0].dependencies[] | select(.name == "as-wallpaper") | .req] | unique | join(" ")')
+          core=${core_req#^}
+          if ! [[ "$core" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Cargo.toml must give as-wallpaper an exact version = \"x.y.z\" beside its path, the core release to build on (tag v<version>); it reads '${core_req:-no version}'"
+            exit 1
+          fi
+
+          # npm, per package: 200 lists the published versions; 404 means the package does not exist yet;
+          # anything else stops the run.
+          publish=false
+          missing=()
+          lines=()
+          packument="$RUNNER_TEMP/packument.json"
+          names=()
+          for key in $PLATFORM_KEYS; do
+            names+=("$PLATFORM_PREFIX$key")
+          done
+          names+=("$PACKAGE")
+          for name in "${names[@]}"; do
+            url=${name//\//%2f}
+            code=$(curl -sS --retry 3 --retry-all-errors -o "$packument" -w '%{http_code}' \
+              -H 'Accept: application/vnd.npm.install-v1+json' \
+              "https://registry.npmjs.org/$url")
+            case "$code" in
+              200)
+                published=$(jq --arg v "$version" '.versions | has($v)' "$packument")
+                latest=$(jq -r '."dist-tags".latest // ""' "$packument")
+                ;;
+              404)
+                missing+=("$name")
+                lines+=("- $name: not on npm at all.")
+                continue
+                ;;
+              *)
+                echo "::error::registry.npmjs.org answered HTTP $code for $name"
+                exit 1
+                ;;
+            esac
+            if [ "$published" = true ]; then
+              lines+=("- $name@$version: already on npm.")
+              continue
+            fi
+            if [ -n "$latest" ]; then
+              highest=$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -1)
+              if [ "$highest" != "$version" ] || [ "$latest" = "$version" ]; then
+                echo "::error::$name@$version is not newer than latest $latest on npm"
+                exit 1
+              fi
+            fi
+            publish=true
+            lines+=("- $name@$version: not on npm yet (latest ${latest:-none}).")
+          done
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            # Not on npm at all: publish the first version by hand from this run's tarballs, then this
+            # workflow takes over. Build and upload them and stop before any approval is asked.
+            echo "::warning::not on npm yet: ${missing[*]}. Publish $version of each package by hand first, from this run's tarballs (.claude/skills/electron-as-wallpaper-release), then this workflow takes over"
+            {
+              echo "version=$version"
+              echo "core=$core"
+              echo "build=true"
+              echo "publish=false"
+              echo "release=false"
+            } >> "$GITHUB_OUTPUT"
+            {
+              echo "### electron-as-wallpaper $version"
+              echo ""
+              echo "- as-wallpaper: built at its tag v$core."
+              printf '%s\n' "${lines[@]}"
+              echo ""
+              echo "Not on npm yet: ${missing[*]}. The build jobs upload the inspected tarballs; the first version is published by hand from them. Nothing is published here."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          code=$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/v$version")
+          case "$code" in
+            200) release=false ;;
+            404) release=true ;;
+            *)
+              echo "::error::GitHub answered HTTP $code for the v$version release"
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "version=$version"
+            echo "core=$core"
+            echo "build=$publish"
+            echo "publish=$publish"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### electron-as-wallpaper $version"
+            echo ""
+            echo "- as-wallpaper: built at its tag v$core."
+            printf '%s\n' "${lines[@]}"
+            echo ""
+            if [ "$publish" = true ]; then
+              echo "Build, then publish what is missing after approval."
+            else
+              echo "All six are on npm: nothing to publish, no approval asked."
+            fi
+            if [ "$release" = true ]; then
+              echo "GitHub Release v$version is missing."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-windows:
+    name: build-windows
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      sha256-main: ${{ steps.inspect.outputs.sha256-main }}
+      sha256-win32-x64: ${{ steps.inspect.outputs.sha256-win32-x64 }}
+      sha256-win32-arm64: ${{ steps.inspect.outputs.sha256-win32-arm64 }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: electron-as-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: electron-as-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: v${{ needs.version.outputs.core }}
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Changelog has this version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if ! awk -v ver="$VERSION" '$1 == "##" && $2 == ver { found = 1 } END { exit !found }' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $VERSION - <date>' section"
+            exit 1
+          fi
+
+      - name: Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy -t x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+          rustup toolchain install stable --profile minimal -c rustfmt
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+        timeout-minutes: 10
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+          no-cache: true
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Format
+        run: cargo +stable fmt --all --check
+        timeout-minutes: 2
+
+      - name: Clippy and cargo test
+        run: bun run check:rust
+        timeout-minutes: 15
+
+      - name: Build, test and pack
+        run: bun run check:js
+        timeout-minutes: 25
+
+      - name: Inspect the tarballs
+        id: inspect
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Relative names: GNU tar reads a drive letter as a remote host.
+          cd target/pack
+          count=$(find . -type f | wc -l)
+          if [ "$count" != 3 ]; then
+            echo "::error::expected exactly three tarballs in target/pack, found $count"
+            exit 1
+          fi
+          inspect() {
+            local key=$1 name=$2 tarball=$3 manifest sha256
+            if [ ! -f "$tarball" ]; then
+              echo "::error::expected $tarball in target/pack"
+              exit 1
+            fi
+            manifest=$(tar -xzOf "$tarball" package/package.json)
+            if [ "$(jq -r .name <<<"$manifest")" != "$name" ] || [ "$(jq -r .version <<<"$manifest")" != "$VERSION" ]; then
+              echo "::error::the package.json in $tarball is not $name@$VERSION"
+              exit 1
+            fi
+            bun ../../scripts/check-pack.ts "$tarball"
+            sha256=$(sha256sum "$tarball" | cut -d' ' -f1)
+            echo "sha256-$key=$sha256" >> "$GITHUB_OUTPUT"
+            {
+              echo "### $tarball"
+              echo ""
+              echo "sha256 \`$sha256\`"
+              echo ""
+              echo '```txt'
+              tar -tzvf "$tarball"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tar -tzvf "$tarball"
+          }
+          inspect main "$PACKAGE" "$TARBALL_STEM-$VERSION.tgz"
+          for key in win32-x64 win32-arm64; do
+            inspect "$key" "$PLATFORM_PREFIX$key" "$PLATFORM_STEM$key-$VERSION.tgz"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-main
+          path: electron-as-wallpaper/target/pack/${{ env.TARBALL_STEM }}-${{ needs.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-win32-x64
+          path: electron-as-wallpaper/target/pack/${{ env.PLATFORM_STEM }}win32-x64-${{ needs.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-win32-arm64
+          path: electron-as-wallpaper/target/pack/${{ env.PLATFORM_STEM }}win32-arm64-${{ needs.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux:
+    name: build-linux
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      sha256-linux-x64: ${{ steps.inspect.outputs.sha256-linux-x64 }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+        working-directory: electron-as-wallpaper
+    steps:
+      # git for the checkout, unzip for setup-bun, gcc as Rust's linker, jq for the inspection, an X display
+      # for the smoke load.
+      - name: Container packages
+        working-directory: /
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip gcc libc6-dev binutils jq \
+            xvfb xauth xkb-data x11-xkb-utils
+        timeout-minutes: 10
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: electron-as-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: v${{ needs.version.outputs.core }}
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Rust toolchain
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" -c clippy
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+          "$HOME/.cargo/bin/cargo" --version
+        timeout-minutes: 10
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+          no-cache: true
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Clippy and cargo test
+        run: bun run check:rust
+        timeout-minutes: 15
+
+      - name: Build, test and pack
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" bun run check:js
+        timeout-minutes: 25
+
+      - name: The addon asks for no newer glibc than the container's
+        run: |
+          set -euo pipefail
+          newest=$(objdump -T npm/linux-x64/electron-as-wallpaper.linux-x64-gnu.node | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -1)
+          echo "newest glibc symbol version: ${newest:-none}"
+          if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$newest" "$GLIBC_FLOOR" | sort -V | tail -1)" != "$GLIBC_FLOOR" ]; then
+            echo "::error::the addon needs glibc $newest, newer than $GLIBC_FLOOR"
+            exit 1
+          fi
+        timeout-minutes: 2
+
+      - name: Inspect the tarball
+        id: inspect
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd target/pack
+          count=$(find . -type f | wc -l)
+          if [ "$count" != 2 ]; then
+            echo "::error::expected exactly two tarballs in target/pack (main and linux-x64), found $count"
+            exit 1
+          fi
+          key=linux-x64
+          name="$PLATFORM_PREFIX$key"
+          tarball="$PLATFORM_STEM$key-$VERSION.tgz"
+          if [ ! -f "$tarball" ]; then
+            echo "::error::expected $tarball in target/pack"
+            exit 1
+          fi
+          manifest=$(tar -xzOf "$tarball" package/package.json)
+          if [ "$(jq -r .name <<<"$manifest")" != "$name" ] || [ "$(jq -r .version <<<"$manifest")" != "$VERSION" ]; then
+            echo "::error::the package.json in $tarball is not $name@$VERSION"
+            exit 1
+          fi
+          bun ../../scripts/check-pack.ts "$tarball"
+          sha256=$(sha256sum "$tarball" | cut -d' ' -f1)
+          echo "sha256-$key=$sha256" >> "$GITHUB_OUTPUT"
+          {
+            echo "### $tarball"
+            echo ""
+            echo "sha256 \`$sha256\`"
+            echo ""
+            echo '```txt'
+            tar -tzvf "$tarball"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          tar -tzvf "$tarball"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux-x64
+          path: electron-as-wallpaper/target/pack/${{ env.PLATFORM_STEM }}linux-x64-${{ needs.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    name: build-macos
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    # macos-15: the oldest arm64 image GitHub still offers, so the published addons link against the oldest
+    # SDK available.
+    runs-on: macos-15
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      sha256-darwin-arm64: ${{ steps.inspect.outputs.sha256-darwin-arm64 }}
+      sha256-darwin-x64: ${{ steps.inspect.outputs.sha256-darwin-x64 }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: electron-as-wallpaper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: electron-as-wallpaper
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: v${{ needs.version.outputs.core }}
+          path: as-wallpaper
+          persist-credentials: false
+
+      - name: Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy -t aarch64-apple-darwin,x86_64-apple-darwin
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+        timeout-minutes: 10
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+          no-cache: true
+
+      - name: Install
+        run: bun install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Clippy and cargo test
+        run: bun run check:rust
+        timeout-minutes: 15
+
+      - name: Build, test and pack
+        run: bun run check:js
+        timeout-minutes: 25
+
+      - name: Inspect the tarballs
+        id: inspect
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          for pair in darwin-arm64:arm64 darwin-x64:x86_64; do
+            key=${pair%%:*}
+            arch=${pair##*:}
+            got=$(lipo -archs npm/$key/*.node)
+            if [ "$got" != "$arch" ]; then
+              echo "::error::the npm/$key addon is built for $got, expected $arch"
+              exit 1
+            fi
+          done
+          cd target/pack
+          count=$(find . -type f | wc -l | tr -d ' ')
+          if [ "$count" != 3 ]; then
+            echo "::error::expected exactly three tarballs in target/pack (main, darwin-arm64, darwin-x64), found $count"
+            exit 1
+          fi
+          for key in darwin-arm64 darwin-x64; do
+            name="$PLATFORM_PREFIX$key"
+            tarball="$PLATFORM_STEM$key-$VERSION.tgz"
+            if [ ! -f "$tarball" ]; then
+              echo "::error::expected $tarball in target/pack"
+              exit 1
+            fi
+            manifest=$(tar -xzOf "$tarball" package/package.json)
+            if [ "$(jq -r .name <<<"$manifest")" != "$name" ] || [ "$(jq -r .version <<<"$manifest")" != "$VERSION" ]; then
+              echo "::error::the package.json in $tarball is not $name@$VERSION"
+              exit 1
+            fi
+            bun ../../scripts/check-pack.ts "$tarball"
+            sha256=$(shasum -a 256 "$tarball" | cut -d' ' -f1)
+            echo "sha256-$key=$sha256" >> "$GITHUB_OUTPUT"
+            {
+              echo "### $tarball"
+              echo ""
+              echo "sha256 \`$sha256\`"
+              echo ""
+              echo '```txt'
+              tar -tzvf "$tarball"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tar -tzvf "$tarball"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-darwin-arm64
+          path: electron-as-wallpaper/target/pack/${{ env.PLATFORM_STEM }}darwin-arm64-${{ needs.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-darwin-x64
+          path: electron-as-wallpaper/target/pack/${{ env.PLATFORM_STEM }}darwin-x64-${{ needs.version.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: [version, build-windows, build-linux, build-macos]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/${{ env.PACKAGE }}/v/${{ needs.version.outputs.version }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packages
+
+      # No registry-url: setup-node would write an .npmrc that points npm at a token.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: npm is the pinned version
+        run: |
+          set -euo pipefail
+          actual=$(npm --version)
+          echo "node $(node --version), npm $actual"
+          if [ "$actual" != "$NPM_VERSION" ]; then
+            echo "::error::npm is $actual, expected $NPM_VERSION (bundled with Node $NODE_VERSION)"
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' 11.5.1 "$actual" | sort -V | head -1)" != 11.5.1 ]; then
+            echo "::error::npm $actual is too old for trusted publishing (needs 11.5.1 or newer)"
+            exit 1
+          fi
+
+      - name: The tarballs are the ones the build jobs inspected
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SHA256_MAIN: ${{ needs.build-windows.outputs.sha256-main }}
+          SHA256_WIN32_X64: ${{ needs.build-windows.outputs.sha256-win32-x64 }}
+          SHA256_WIN32_ARM64: ${{ needs.build-windows.outputs.sha256-win32-arm64 }}
+          SHA256_LINUX_X64: ${{ needs.build-linux.outputs.sha256-linux-x64 }}
+          SHA256_DARWIN_ARM64: ${{ needs.build-macos.outputs.sha256-darwin-arm64 }}
+          SHA256_DARWIN_X64: ${{ needs.build-macos.outputs.sha256-darwin-x64 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/packages"
+          count=$(find . -type f | wc -l)
+          if [ "$count" != 6 ]; then
+            echo "::error::expected exactly six tarballs from the build jobs, found $count"
+            exit 1
+          fi
+          verify() {
+            local name=$1 tarball=$2 expected=$3 actual manifest
+            if [ ! -f "$tarball" ] || [ -z "$expected" ]; then
+              echo "::error::expected $tarball and its sha256 from the build jobs"
+              exit 1
+            fi
+            actual=$(sha256sum "$tarball" | cut -d' ' -f1)
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::$tarball sha256 $actual does not match the inspected $expected"
+              exit 1
+            fi
+            manifest=$(tar -xzOf "$tarball" package/package.json)
+            if [ "$(jq -r .name <<<"$manifest")" != "$name" ] || [ "$(jq -r .version <<<"$manifest")" != "$VERSION" ]; then
+              echo "::error::the package.json in $tarball is not $name@$VERSION"
+              exit 1
+            fi
+            echo "$tarball: $name@$VERSION, sha256 $actual matches"
+          }
+          for key in $PLATFORM_KEYS; do
+            var="SHA256_$(tr 'a-z-' 'A-Z_' <<<"$key")"
+            verify "$PLATFORM_PREFIX$key" "$PLATFORM_STEM$key-$VERSION.tgz" "${!var}"
+          done
+          verify "$PACKAGE" "$TARBALL_STEM-$VERSION.tgz" "$SHA256_MAIN"
+
+      - name: Publish, platform packages first
+        # A tarball publish runs no lifecycle scripts; --ignore-scripts makes that explicit. A version already
+        # on npm is skipped.
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/packages"
+          packument="$RUNNER_TEMP/packument.json"
+          pairs=()
+          for key in $PLATFORM_KEYS; do
+            pairs+=("$PLATFORM_PREFIX$key $PLATFORM_STEM$key")
+          done
+          pairs+=("$PACKAGE $TARBALL_STEM")
+          for pair in "${pairs[@]}"; do
+            read -r name stem <<<"$pair"
+            url=${name//\//%2f}
+            code=$(curl -sS --retry 3 --retry-all-errors -o "$packument" -w '%{http_code}' \
+              -H 'Accept: application/vnd.npm.install-v1+json' \
+              "https://registry.npmjs.org/$url")
+            if [ "$code" = 200 ] && [ "$(jq --arg v "$VERSION" '.versions | has($v)' "$packument")" = true ]; then
+              echo "$name@$VERSION is already on npm: skipped"
+              echo "- $name@$VERSION: already on npm, skipped." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if [ "$code" != 200 ]; then
+              echo "::error::registry.npmjs.org answered HTTP $code for $name"
+              exit 1
+            fi
+            if ! npm publish "./$stem-$VERSION.tgz" --access public --provenance --ignore-scripts; then
+              echo "::error title=npm publish failed::ENEEDAUTH, E403 or E404 here usually means npm did not accept this run as a trusted publisher for $name. On npmjs.com, for $PACKAGE and each of its five platform packages, Settings, Trusted publishing: GitHub Actions, user thembalawi, repository electron-as-wallpaper, workflow release.yml, environment npm, with npm publish allowed."
+              exit 1
+            fi
+            echo "- $name@$VERSION: published." >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  release:
+    name: release
+    needs: [version, publish]
+    # Never after a failed or cancelled publish.
+    if: >-
+      always() &&
+      needs.version.result == 'success' &&
+      needs.version.outputs.release == 'true' &&
+      (needs.publish.result == 'success' ||
+       (needs.version.outputs.publish == 'false' && needs.publish.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Find the published commit
+        id: target
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PUBLISHED_HERE: ${{ needs.publish.result == 'success' }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISHED_HERE" = true ]; then
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Published by an earlier run: tag the commit the main package's provenance names, not whatever main
+          # is now.
+          attestations="$RUNNER_TEMP/attestations.json"
+          code=$(curl -sS --retry 3 --retry-all-errors -o "$attestations" -w '%{http_code}' \
+            "https://registry.npmjs.org/-/npm/v1/attestations/$PACKAGE_URL@$VERSION")
+          case "$code" in
+            200)
+              statement=$(jq -r '.attestations[] | select(.predicateType == "https://slsa.dev/provenance/v1") | .bundle.dsseEnvelope.payload' "$attestations" | base64 -d)
+              repo=$(jq -r '.predicate.buildDefinition.externalParameters.workflow.repository' <<<"$statement")
+              sha=$(jq -r '.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit' <<<"$statement")
+              if [ "$repo" != "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "::error::the provenance of $PACKAGE@$VERSION names $repo at '$sha', not this repository"
+                exit 1
+              fi
+              ;;
+            404)
+              # Only a version published by hand has no provenance, so no commit is known: never guess, tag it
+              # by hand.
+              echo "::warning::$PACKAGE@$VERSION has no provenance, so no commit to tag: tag v$VERSION by hand (.claude/skills/electron-as-wallpaper-release)"
+              {
+                echo "### v$VERSION not tagged"
+                echo ""
+                echo "$PACKAGE@$VERSION was published by hand and has no provenance. Tag it by hand at the commit it was packed from."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "sha=" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            *)
+              echo "::error::registry.npmjs.org answered HTTP $code for the attestations"
+              exit 1
+              ;;
+          esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.target.outputs.sha != ''
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Tag and create the GitHub Release
+        if: steps.target.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGET: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v ver="$VERSION" '
+            $1 == "##" && $2 == ver { on = 1; next }
+            on && $1 == "##" { exit }
+            on { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md at $TARGET has no notes under '## $VERSION'"
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$TARGET" \
+            --title "$tag" --notes-file "$notes"
+          {
+            echo "### Released $tag"
+            echo ""
+            echo "Tag \`$tag\` at \`$TARGET\`, notes from CHANGELOG.md."
+          } >> "$GITHUB_STEP_SUMMARY"

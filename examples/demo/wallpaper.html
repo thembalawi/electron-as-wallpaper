@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'"
+			http-equiv="Content-Security-Policy"
+		/>
+		<title>electron-as-wallpaper wallpaper</title>
+		<style>
+		html,
+		body {
+			height: 100%;
+			margin: 0;
+			overflow: hidden;
+		}
+		body {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			align-items: center;
+			justify-content: center;
+			font:
+				14px system-ui,
+				sans-serif;
+			color: #e8ebf2;
+			background: #1b1f2a;
+		}
+		body.transparent {
+			background: transparent;
+		}
+		h1 {
+			margin: 0;
+			font-size: 18px;
+			font-weight: 600;
+		}
+		#hover {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 200px;
+			height: 120px;
+			user-select: none;
+			background: #3a4256;
+		}
+		#hover:hover {
+			background: #4caf50;
+		}
+		#key {
+			margin: 0;
+		}
+		#scroll {
+			box-sizing: border-box;
+			width: 300px;
+			height: 150px;
+			padding: 4px 8px;
+			overflow: auto;
+			background: #3a4256;
+		}
+		</style>
+	</head>
+	<body>
+		<h1>electron-as-wallpaper wallpaper</h1>
+		<div id="hover">hover me</div>
+		<div id="clicks">clicks: 0</div>
+		<div>
+			<input
+				id="text"
+				placeholder="type here"
+			/>
+			<p id="key">last key: -</p>
+		</div>
+		<div id="scroll"></div>
+
+		<script>
+		if (new URLSearchParams(location.search).get("transparent") === "1") {
+			document.body.classList.add("transparent");
+		}
+		const $ = (id) => document.getElementById(id);
+		let clicks = 0;
+		window.addEventListener("click", () => {
+			$("clicks").textContent = `clicks: ${++clicks}`;
+		});
+		window.addEventListener("keydown", (event) => {
+			$("key").textContent = `last key: ${event.key} (${event.code})`;
+		});
+		for (let i = 1; i <= 40; i++) {
+			const line = document.createElement("div");
+			line.textContent = `line ${i}`;
+			$("scroll").append(line);
+		}
+		window.addEventListener("contextmenu", (event) => event.preventDefault());
+		</script>
+	</body>
+</html>

@@ -1,0 +1,74 @@
+name: Bug report
+description: Something electron-as-wallpaper does wrong
+labels: [bug]
+body:
+  - type: input
+    id: library-version
+    attributes:
+      label: electron-as-wallpaper version
+      placeholder: "3.0.0"
+    validations:
+      required: true
+  - type: input
+    id: electron-version
+    attributes:
+      label: Electron version
+      placeholder: "45.7.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and version
+      description: The operating system, its version or build, and the CPU architecture.
+    validations:
+      required: true
+  - type: input
+    id: monitors
+    attributes:
+      label: Monitors
+      description: How many, and their resolution and scale.
+      placeholder: "2: 2560x1440 at 100%, 1920x1080 at 125%"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal main process code that reproduces the problem
+      description: Trim it down as far as you can; one window and one call beat your whole app.
+      render: js
+      placeholder: |
+        const { app, BrowserWindow } = require("electron");
+        const { attach } = require("electron-as-wallpaper");
+
+        app.whenReady().then(() => {
+          const win = new BrowserWindow({ frame: false, show: false, skipTaskbar: true });
+          win.loadURL("https://example.com");
+          attach(win, { placement: { monitor: "primary" } });
+          win.showInactive();
+        });
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs actual
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: capabilities() output
+      description: Paste `JSON.stringify(capabilities())` from the main process.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: dump
+    attributes:
+      label: dumpDesktop() output
+      description: Paste `dumpDesktop()` from the main process while the problem shows.
+      render: text
