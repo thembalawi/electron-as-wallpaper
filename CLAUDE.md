@@ -56,4 +56,3 @@ Run `cargo fmt --all` and `bun run fix` last, after every edit.
 
 - `.github/workflows/ci.yml` runs `check:rust` and `check:js` on each system the packages ship for, on Rust 1.93.0 (`rust-version`) and stable, with the core's `main` checked out beside the repo. The linux-x64 addon is built in an `ubuntu:20.04` container and fails when it asks for a glibc symbol newer than 2.31. The `ci` job is the required check.
 - `.github/workflows/release.yml` runs on a push to `main` that changes the version of all six packages, with its `## <version> - <date>` section in `CHANGELOG.md`. It builds the five addons on the core's tag `v<core version>`, waits for approval on the `npm` environment, publishes the packages npm lacks through trusted publishing with provenance, then tags `v<version>` and creates the GitHub Release.
-- Releasing step by step: `.claude/skills/electron-as-wallpaper-release/SKILL.md`.
