@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+
 import { referenceOf } from "../scripts/reference";
 import { skillDir, skillOf, slug } from "../scripts/skill";
 import { SUPPORT } from "../scripts/support";
@@ -19,13 +20,7 @@ const FIELDS = new Set([
 	"allowed-tools",
 ]);
 
-const KEYWORDS = new Set([
-	"true",
-	"false",
-	"null",
-	"try",
-	"catch",
-]);
+const KEYWORDS = new Set(["true", "false", "null", "try", "catch"]);
 
 const FOREIGN = new Set([
 	"app",
@@ -41,27 +36,18 @@ const FOREIGN = new Set([
 ]);
 
 function filesOf(path: string): string[] {
-	return readdirSync(path, {
-		recursive: true,
-		withFileTypes: true,
-	})
+	return readdirSync(path, { recursive: true, withFileTypes: true })
 		.filter((entry) => entry.isFile())
 		.map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
 		.sort();
 }
 
-function split(markdown: string): {
-	data: Record<string, unknown>;
-	body: string;
-} {
+function split(markdown: string): { data: Record<string, unknown>; body: string } {
 	const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(markdown);
 	if (match === null) {
 		throw new Error("SKILL.md does not start with a YAML frontmatter block");
 	}
-	return {
-		data: Bun.YAML.parse(match[1] ?? "") as Record<string, unknown>,
-		body: match[2] ?? "",
-	};
+	return { data: Bun.YAML.parse(match[1] ?? "") as Record<string, unknown>, body: match[2] ?? "" };
 }
 
 function inlineCode(markdown: string): string[] {
@@ -79,10 +65,7 @@ function inlineCode(markdown: string): string[] {
 	return spans;
 }
 
-function vocabulary(): {
-	words: Set<string>;
-	strings: Set<string>;
-} {
+function vocabulary(): { words: Set<string>; strings: Set<string> } {
 	const words = new Set<string>();
 	const strings = new Set<string>([
 		reference.name,
@@ -140,10 +123,7 @@ function vocabulary(): {
 		}
 	};
 	addDocSpans(reference);
-	return {
-		words,
-		strings,
-	};
+	return { words, strings };
 }
 
 function unknownNames(markdown: string): string[] {
@@ -188,12 +168,7 @@ describe("skill", () => {
 	test("the committed skill is what scripts/skill.ts generates from the current reference", () => {
 		expect(existsSync(dir)).toBe(true);
 		const committed = filesOf(dir);
-		const stale = [
-			...new Set([
-				...committed,
-				...generated.keys(),
-			]),
-		]
+		const stale = [...new Set([...committed, ...generated.keys()])]
 			.sort()
 			.filter((file) => {
 				const path = join(dir, file);
@@ -225,19 +200,13 @@ describe("skill", () => {
 		const { body } = split(generated.get("SKILL.md") ?? "");
 		expect(body.split("\n").length).toBeLessThan(500);
 		expect(body.length / 4).toBeLessThan(5000);
-		const links = [
-			...body.matchAll(/\]\(([^)#]+)\)/g),
-		].map((match) => match[1] ?? "");
+		const links = [...body.matchAll(/\]\(([^)#]+)\)/g)].map((match) => match[1] ?? "");
 		const local = links.filter((link) => !/^[a-z]+:/.test(link));
 		for (const link of local) {
 			expect(link).toMatch(/^references\/[\w-]+\.md$/);
 			expect(generated.has(link)).toBe(true);
 		}
-		expect(
-			[
-				...generated.keys(),
-			].filter((file) => file !== "SKILL.md"),
-		).toEqual([
+		expect([...generated.keys()].filter((file) => file !== "SKILL.md")).toEqual([
 			...new Set(local),
 		]);
 	});
@@ -253,13 +222,11 @@ describe("skill", () => {
 	test("every in-page link points at a heading of its file", () => {
 		for (const [file, text] of generated) {
 			const headings = new Set(
-				[
-					...text.matchAll(/^#+ (.+)$/gm),
-				].map((match) => slug((match[1] ?? "").replaceAll("`", ""))),
+				[...text.matchAll(/^#+ (.+)$/gm)].map((match) =>
+					slug((match[1] ?? "").replaceAll("`", "")),
+				),
 			);
-			const missing = [
-				...text.matchAll(/\]\(#([^)]+)\)/g),
-			]
+			const missing = [...text.matchAll(/\]\(#([^)]+)\)/g)]
 				.map((match) => match[1] ?? "")
 				.filter((anchor) => !headings.has(anchor));
 			expect(missing.map((anchor) => `${file}#${anchor}`)).toEqual([]);
@@ -286,26 +253,25 @@ describe("skill", () => {
 	});
 
 	test("every outside name the check allows appears in the skill", () => {
-		const text = [
-			...generated.values(),
-		].join("\n");
+		const text = [...generated.values()].join("\n");
 		expect(
-			[
-				...FOREIGN,
-			].filter((name) => !text.includes(`\`${name}`) && !text.includes(`${name}(`) && !text.includes(`.${name}`)),
+			[...FOREIGN].filter(
+				(name) =>
+					!text.includes(`\`${name}`) && !text.includes(`${name}(`) && !text.includes(`.${name}`),
+			),
 		).toEqual([]);
 	});
 
 	test("SKILL.md holds the support sentence on a line of its own, once", () => {
 		const lines = (generated.get("SKILL.md") ?? "").split(/\r?\n/);
-		expect(lines.filter((line) => line === SUPPORT)).toEqual([
-			SUPPORT,
-		]);
+		expect(lines.filter((line) => line === SUPPORT)).toEqual([SUPPORT]);
 	});
 
 	test("no file of the skill names a system, a desktop shell or a version of one outside the support sentence", () => {
 		for (const [file, text] of generated) {
-			expect(systemNamesInMarkdown(withoutLine(text, SUPPORT)).map((line) => `${file}:${line}`)).toEqual([]);
+			expect(
+				systemNamesInMarkdown(withoutLine(text, SUPPORT)).map((line) => `${file}:${line}`),
+			).toEqual([]);
 		}
 	});
 

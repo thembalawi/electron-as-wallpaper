@@ -14,17 +14,10 @@ const ELEMENT = /<(\w+)\b([^>]*)\/>/g;
 
 const ATTRIBUTE = /([\w-]+)="([^"]*)"/g;
 
-const elements = [
-	...SVG.matchAll(ELEMENT),
-].map((match) => ({
+const elements = [...SVG.matchAll(ELEMENT)].map((match) => ({
 	name: match[1],
 	attributes: Object.fromEntries(
-		[
-			...(match[2] ?? "").matchAll(ATTRIBUTE),
-		].map((attribute) => [
-			attribute[1],
-			attribute[2],
-		]),
+		[...(match[2] ?? "").matchAll(ATTRIBUTE)].map((attribute) => [attribute[1], attribute[2]]),
 	),
 }));
 
@@ -34,19 +27,12 @@ const channel = (value: number): number => {
 };
 
 function luminance(hex: string): number {
-	const [r, g, b] = [
-		1,
-		3,
-		5,
-	].map((at) => channel(Number.parseInt(hex.slice(at, at + 2), 16)));
+	const [r, g, b] = [1, 3, 5].map((at) => channel(Number.parseInt(hex.slice(at, at + 2), 16)));
 	return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
 }
 
 function contrast(a: string, b: string): number {
-	const [high, low] = [
-		luminance(a),
-		luminance(b),
-	].sort((x, y) => y - x);
+	const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
 	return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
 }
 
@@ -56,28 +42,16 @@ describe("media/logo.svg", () => {
 
 		const [tile, ...shapes] = elements;
 
-		expect(tile).toEqual({
-			name: "rect",
-			attributes: {
-				width: "96",
-				height: "96",
-				fill: INK,
-			},
-		});
+		expect(tile).toEqual({ name: "rect", attributes: { width: "96", height: "96", fill: INK } });
 		expect(shapes.length).toBeGreaterThan(0);
 		for (const shape of shapes) {
 			expect(shape.name).toBe("path");
-			expect(Object.keys(shape.attributes)).toEqual([
-				"fill",
-				"d",
-			]);
+			expect(Object.keys(shape.attributes)).toEqual(["fill", "d"]);
 		}
 	});
 
 	test("every coordinate sits on the 6-unit module", () => {
-		const numbers = [
-			...SVG.matchAll(/ d="([^"]+)"/g),
-		]
+		const numbers = [...SVG.matchAll(/ d="([^"]+)"/g)]
 			.flatMap((match) => (match[1] ?? "").match(/\d+/g) ?? [])
 			.map(Number);
 
@@ -90,12 +64,7 @@ describe("media/logo.svg", () => {
 	test("has paper and one accent, 4.5:1 on ink", () => {
 		const fills = new Set(elements.slice(1).map((shape) => shape.attributes.fill ?? ""));
 
-		expect([
-			...fills,
-		]).toEqual([
-			PAPER,
-			ACCENT,
-		]);
+		expect([...fills]).toEqual([PAPER, ACCENT]);
 		expect(contrast(PAPER, INK)).toBeGreaterThanOrEqual(4.5);
 		expect(contrast(ACCENT, INK)).toBeGreaterThanOrEqual(4.5);
 	});

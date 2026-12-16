@@ -10,40 +10,32 @@ function integer(value: unknown, field: string): number {
 
 export function toNativePlacement(placement: Placement | undefined): NativePlacement {
 	if (placement === undefined || placement === "keep") {
-		return {
-			kind: "keep",
-		};
+		return { kind: "keep" };
 	}
 	if (placement === "span") {
-		return {
-			kind: "span",
-		};
+		return { kind: "span" };
 	}
 	if (typeof placement === "object" && placement !== null) {
 		if ("monitor" in placement) {
 			const monitor = placement.monitor;
 			if (monitor === "primary") {
-				return {
-					kind: "primary",
-				};
+				return { kind: "primary" };
 			}
 			if (typeof monitor === "number") {
 				const index = integer(monitor, "monitor");
 				if (index < 0) {
-					throw new TypeError("electron-as-wallpaper: placement monitor index must not be negative");
+					throw new TypeError(
+						"electron-as-wallpaper: placement monitor index must not be negative",
+					);
 				}
-				return {
-					kind: "index",
-					index,
-				};
+				return { kind: "index", index };
 			}
 			if (typeof monitor === "string" && monitor.length > 0) {
-				return {
-					kind: "device",
-					device: monitor,
-				};
+				return { kind: "device", device: monitor };
 			}
-			throw new TypeError('electron-as-wallpaper: placement monitor must be an index, a device name or "primary"');
+			throw new TypeError(
+				'electron-as-wallpaper: placement monitor must be an index, a device name or "primary"',
+			);
 		}
 		if ("width" in placement) {
 			const width = integer(placement.width, "width");

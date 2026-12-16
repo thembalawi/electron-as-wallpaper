@@ -1,23 +1,27 @@
 {
 	"name": "electron-as-wallpaper",
 	"version": "3.0.0",
-	"author": "mbalawi (https://mbalawi.com)",
 	"description": "Set an Electron window as the desktop wallpaper, behind the icons, with mouse and keyboard input",
+	"keywords": [
+		"desktop",
+		"electron",
+		"live-wallpaper",
+		"napi-rs",
+		"wallpaper"
+	],
+	"homepage": "https://mbalawi.com/electron-as-wallpaper",
+	"bugs": {
+		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
+	},
+	"license": "MIT",
+	"author": "mbalawi (https://mbalawi.com)",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/thembalawi/electron-as-wallpaper.git"
 	},
-	"bugs": {
-		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
-	},
-	"homepage": "https://mbalawi.com/electron-as-wallpaper",
-	"license": "MIT",
-	"keywords": [
-		"electron",
-		"wallpaper",
-		"live-wallpaper",
-		"desktop",
-		"napi-rs"
+	"files": [
+		"dist",
+		"skills"
 	],
 	"type": "module",
 	"main": "./dist/main.cjs",
@@ -36,19 +40,8 @@
 		"./reference.json": "./dist/reference.json",
 		"./package.json": "./package.json"
 	},
-	"files": [
-		"dist",
-		"skills"
-	],
-	"napi": {
-		"binaryName": "electron-as-wallpaper",
-		"targets": [
-			"x86_64-pc-windows-msvc",
-			"aarch64-pc-windows-msvc",
-			"x86_64-unknown-linux-gnu",
-			"aarch64-apple-darwin",
-			"x86_64-apple-darwin"
-		]
+	"publishConfig": {
+		"access": "public"
 	},
 	"scripts": {
 		"build": "bun scripts/build.ts && bun scripts/reference.ts",
@@ -67,16 +60,6 @@
 		"verify": "cargo fmt --all --check && bun run check:rust && bun run check:js",
 		"prepublishOnly": "bun run build"
 	},
-	"peerDependencies": {
-		"electron": ">=45.0.0"
-	},
-	"optionalDependencies": {
-		"@mbalawi/electron-as-wallpaper-win32-x64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-linux-x64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.0"
-	},
 	"devDependencies": {
 		"@napi-rs/cli": "3.12.0",
 		"@types/bun": "1.4.5",
@@ -87,7 +70,24 @@
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "6.0.3"
 	},
-	"publishConfig": {
-		"access": "public"
+	"peerDependencies": {
+		"electron": ">=45.0.0"
+	},
+	"optionalDependencies": {
+		"@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-linux-x64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.0",
+		"@mbalawi/electron-as-wallpaper-win32-x64": "3.0.0"
+	},
+	"napi": {
+		"binaryName": "electron-as-wallpaper",
+		"targets": [
+			"x86_64-pc-windows-msvc",
+			"aarch64-pc-windows-msvc",
+			"x86_64-unknown-linux-gnu",
+			"aarch64-apple-darwin",
+			"x86_64-apple-darwin"
+		]
 	}
 }

@@ -26,10 +26,7 @@ Bun.plugin({
 	name: "electron-stub",
 	setup(build) {
 		build.module("electron", () => ({
-			exports: {
-				BrowserWindow: function BrowserWindow() {},
-				app: {},
-			},
+			exports: { BrowserWindow: function BrowserWindow() {}, app: {} },
 			loader: "object",
 		}));
 	},
@@ -53,14 +50,9 @@ check(
 
 const esm = await import(path.join(root, "dist", "main.js"));
 check(esm.wallpaper === lib.wallpaper, "ESM and CJS builds share one emitter");
-const shared = (
-	globalThis as Record<
-		symbol,
-		{
-			native?: unknown;
-		}
-	>
-)[Symbol.for("electron-as-wallpaper")];
+const shared = (globalThis as Record<symbol, { native?: unknown }>)[
+	Symbol.for("electron-as-wallpaper")
+];
 check(shared?.native !== undefined, "one started core on the shared singleton");
 check(esm.capabilities().build === caps.build, "ESM build answers");
 console.log("smoke: passed");

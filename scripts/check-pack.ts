@@ -36,18 +36,12 @@ export function packTargets(manifest: Manifest): string[] {
 			add(path);
 		}
 	}
-	for (const field of [
-		manifest.main,
-		manifest.module,
-		manifest.types,
-	]) {
+	for (const field of [manifest.main, manifest.module, manifest.types]) {
 		if (field !== undefined) {
 			add(field);
 		}
 	}
-	return [
-		...found,
-	].sort();
+	return [...found].sort();
 }
 
 export function packProblems(manifest: Manifest, entries: readonly string[]): string[] {
@@ -56,59 +50,44 @@ export function packProblems(manifest: Manifest, entries: readonly string[]): st
 	return [
 		...packTargets(manifest)
 			.filter((target) => !files.has(target))
-			.map((target) => `missing ${target} (named by package.json exports, bin, main, module or types)`),
+			.map(
+				(target) => `missing ${target} (named by package.json exports, bin, main, module or types)`,
+			),
 		...(manifest.files ?? [])
 			.map((entry) => strip(entry).replace(/\/+$/, ""))
 			.filter(
 				(entry) =>
-					![
-						...files,
-					].some((file) => file === entry || file.startsWith(`${entry}/`) || new Bun.Glob(entry).match(file)),
+					![...files].some(
+						(file) =>
+							file === entry || file.startsWith(`${entry}/`) || new Bun.Glob(entry).match(file),
+					),
 			)
 			.map((entry) => `missing ${entry} (named by package.json files)`),
-		...[
-			"README.md",
-			"LICENSE",
-		]
-			.filter((file) => !files.has(file))
-			.map((file) => `missing ${file}`),
-		...[
-			...files,
-		]
+		...["README.md", "LICENSE"].filter((file) => !files.has(file)).map((file) => `missing ${file}`),
+		...[...files]
 			.filter((file) => file.endsWith(".map"))
 			.map((file) => `ships the source map ${file}`),
-		...[
-			...files,
-		]
+		...[...files]
 			.filter((file) => file.endsWith(".node") && file !== main)
 			.map((file) => `ships the native file ${file}, which package.json main does not name`),
-		...[
-			...files,
-		]
+		...[...files]
 			.filter((file) => file.startsWith("npm/"))
 			.map((file) => `ships the local build folder file ${file}`),
 	];
 }
 
 /** Run next to the tarball: GNU tar reads a drive letter as a remote host. */
-async function tar(tarball: string, flags: string, members: readonly string[] = []): Promise<string> {
-	const proc = Bun.spawn(
-		[
-			"tar",
-			flags,
-			basename(tarball),
-			...members,
-		],
-		{
-			cwd: dirname(tarball),
-			stdout: "pipe",
-			stderr: "inherit",
-		},
-	);
-	const [out, code] = await Promise.all([
-		new Response(proc.stdout).text(),
-		proc.exited,
-	]);
+async function tar(
+	tarball: string,
+	flags: string,
+	members: readonly string[] = [],
+): Promise<string> {
+	const proc = Bun.spawn(["tar", flags, basename(tarball), ...members], {
+		cwd: dirname(tarball),
+		stdout: "pipe",
+		stderr: "inherit",
+	});
+	const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
 	if (code !== 0) {
 		throw new Error(`tar ${flags} ${tarball} exited with code ${code}`);
 	}
@@ -118,9 +97,7 @@ async function tar(tarball: string, flags: string, members: readonly string[] = 
 function tarballsOf(arg: string): string[] {
 	const path = resolve(arg);
 	if (!statSync(path).isDirectory()) {
-		return [
-			path,
-		];
+		return [path];
 	}
 	return readdirSync(path)
 		.filter((file) => file.endsWith(".tgz"))
@@ -145,11 +122,7 @@ if (import.meta.main) {
 			.split(/\r?\n/)
 			.map((line) => line.trim())
 			.filter((line) => line !== "");
-		const manifest = JSON.parse(
-			await tar(tarball, "-xzOf", [
-				"package/package.json",
-			]),
-		) as Manifest;
+		const manifest = JSON.parse(await tar(tarball, "-xzOf", ["package/package.json"])) as Manifest;
 		const problems = packProblems(manifest, entries);
 		for (const problem of problems) {
 			process.stderr.write(
@@ -167,12 +140,16 @@ if (import.meta.main) {
 	const own = buildable(process.platform, process.arch).map((p) => p.key);
 	for (const [key, problems] of await shapeProblems(join(import.meta.dir, ".."))) {
 		for (const problem of problems) {
-			process.stderr.write(`${process.env.GITHUB_ACTIONS === "true" ? "::error::" : ""}npm/${key}: ${problem}\n`);
+			process.stderr.write(
+				`${process.env.GITHUB_ACTIONS === "true" ? "::error::" : ""}npm/${key}: ${problem}\n`,
+			);
 		}
 		if (problems.length > 0) {
 			failed = true;
 		} else {
-			console.log(`npm/${key}: shape ok${own.includes(key) ? "" : " (built on its own system; shape only here)"}`);
+			console.log(
+				`npm/${key}: shape ok${own.includes(key) ? "" : " (built on its own system; shape only here)"}`,
+			);
 		}
 	}
 	if (failed) {

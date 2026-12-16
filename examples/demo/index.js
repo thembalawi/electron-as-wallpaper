@@ -24,15 +24,14 @@ import {
 const dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const noGpu = process.argv.includes("--no-hardware-acceleration");
 
-if (process.platform === "linux" && process.env.WAYLAND_DISPLAY && !process.argv.includes("--ozone-platform=x11")) {
+if (
+	process.platform === "linux" &&
+	process.env.WAYLAND_DISPLAY &&
+	!process.argv.includes("--ozone-platform=x11")
+) {
 	// Electron picks its platform before this script runs and ignores a switch appended here, so the demo starts
 	// again with the switch on its command line.
-	app.relaunch({
-		args: [
-			...process.argv.slice(1),
-			"--ozone-platform=x11",
-		],
-	});
+	app.relaunch({ args: [...process.argv.slice(1), "--ozone-platform=x11"] });
 	app.exit(0);
 }
 
@@ -84,14 +83,10 @@ function createWallpaper() {
 		transparent: wanted.transparent,
 		backgroundColor: wanted.transparent ? "#00000000" : "#202830",
 		icon: path.join(dirname, "icon.png"),
-		webPreferences: {
-			backgroundThrottling: false,
-		},
+		webPreferences: { backgroundThrottling: false },
 	});
 	void paper.loadFile(path.join(dirname, "wallpaper.html"), {
-		query: {
-			transparent: wanted.transparent ? "1" : "0",
-		},
+		query: { transparent: wanted.transparent ? "1" : "0" },
 	});
 	paper.once("ready-to-show", () => paper?.showInactive());
 	paper.on("closed", () => {
@@ -105,13 +100,9 @@ function placementFrom(choice) {
 		return choice;
 	}
 	if (choice === "primary") {
-		return {
-			monitor: "primary",
-		};
+		return { monitor: "primary" };
 	}
-	return {
-		monitor: Number(choice),
-	};
+	return { monitor: Number(choice) };
 }
 
 function attachWallpaper() {
@@ -132,10 +123,7 @@ function status() {
 	return {
 		capabilities: capabilities(),
 		monitors: monitors(),
-		visibility: visibility().map(({ windows, ...rest }) => ({
-			...rest,
-			windows: windows.length,
-		})),
+		visibility: visibility().map(({ windows, ...rest }) => ({ ...rest, windows: windows.length })),
 		attached: paper ? isAttached(paper) : false,
 		state: paper && !paper.isDestroyed() ? getState(paper) : null,
 		iconsVisible: desktopIconsVisible(),
@@ -148,23 +136,10 @@ function handle(channel, fn) {
 	ipcMain.handle(channel, async (_event, ...args) => {
 		try {
 			const value = await fn(...args);
-			return {
-				ok: true,
-				value,
-				status: status(),
-			};
+			return { ok: true, value, status: status() };
 		} catch (error) {
-			log(
-				`error: ${JSON.stringify({
-					action: channel,
-					message: error.message,
-				})}`,
-			);
-			return {
-				ok: false,
-				error: error.message,
-				status: status(),
-			};
+			log(`error: ${JSON.stringify({ action: channel, message: error.message })}`);
+			return { ok: false, error: error.message, status: status() };
 		}
 	});
 }
@@ -210,9 +185,7 @@ handle("relaunch", (withoutGpu) => {
 	if (withoutGpu) {
 		args.push("--no-hardware-acceleration");
 	}
-	app.relaunch({
-		args,
-	});
+	app.relaunch({ args });
 	app.exit(0);
 });
 
@@ -244,18 +217,9 @@ wallpaper.on("lost", ({ cause }) => {
 		setTimeout(() => {
 			try {
 				attachWallpaper();
-				log(
-					`recreated: ${JSON.stringify({
-						cause,
-					})}`,
-				);
+				log(`recreated: ${JSON.stringify({ cause })}`);
 			} catch (error) {
-				log(
-					`error: ${JSON.stringify({
-						action: "recreate",
-						message: error.message,
-					})}`,
-				);
+				log(`error: ${JSON.stringify({ action: "recreate", message: error.message })}`);
 			}
 			sendStatus();
 		}, 1000);
@@ -270,9 +234,7 @@ void app.whenReady().then(() => {
 		title: "electron-as-wallpaper demo",
 		icon: path.join(dirname, "icon.png"),
 		autoHideMenuBar: true,
-		webPreferences: {
-			preload: path.join(dirname, "preload.cjs"),
-		},
+		webPreferences: { preload: path.join(dirname, "preload.cjs") },
 	});
 	void control.loadFile(path.join(dirname, "control.html"));
 	control.on("closed", () => app.quit());

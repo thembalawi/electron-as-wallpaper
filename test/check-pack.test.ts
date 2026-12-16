@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { packProblems, packTargets } from "../scripts/check-pack";
 
 const read = (...parts: string[]) =>
@@ -55,34 +56,18 @@ describe("check-pack", () => {
 				pkg,
 				complete(pkg).filter((entry) => !entry.startsWith("package/skills/")),
 			),
-		).toEqual([
-			"missing skills (named by package.json files)",
-		]);
+		).toEqual(["missing skills (named by package.json files)"]);
 	});
 
 	test("names the addon of each platform package through its main", () => {
-		expect(packTargets(x64)).toEqual([
-			"electron-as-wallpaper.win32-x64-msvc.node",
-		]);
-		expect(packTargets(arm64)).toEqual([
-			"electron-as-wallpaper.win32-arm64-msvc.node",
-		]);
+		expect(packTargets(x64)).toEqual(["electron-as-wallpaper.win32-x64-msvc.node"]);
+		expect(packTargets(arm64)).toEqual(["electron-as-wallpaper.win32-arm64-msvc.node"]);
 		expect(packProblems(x64, complete(x64))).toEqual([]);
 		expect(packProblems(arm64, complete(arm64))).toEqual([]);
-		expect(packTargets(linux)).toEqual([
-			"electron-as-wallpaper.linux-x64-gnu.node",
-		]);
-		expect(packTargets(macArm)).toEqual([
-			"electron-as-wallpaper.darwin-arm64.node",
-		]);
-		expect(packTargets(macX64)).toEqual([
-			"electron-as-wallpaper.darwin-x64.node",
-		]);
-		for (const manifest of [
-			linux,
-			macArm,
-			macX64,
-		]) {
+		expect(packTargets(linux)).toEqual(["electron-as-wallpaper.linux-x64-gnu.node"]);
+		expect(packTargets(macArm)).toEqual(["electron-as-wallpaper.darwin-arm64.node"]);
+		expect(packTargets(macX64)).toEqual(["electron-as-wallpaper.darwin-x64.node"]);
+		for (const manifest of [linux, macArm, macX64]) {
 			expect(packProblems(manifest, complete(manifest))).toEqual([]);
 		}
 	});
@@ -103,12 +88,11 @@ describe("check-pack", () => {
 		expect(
 			packProblems(
 				pkg,
-				complete(pkg).filter((entry) => entry !== "package/LICENSE" && entry !== "package/README.md"),
+				complete(pkg).filter(
+					(entry) => entry !== "package/LICENSE" && entry !== "package/README.md",
+				),
 			),
-		).toEqual([
-			"missing README.md",
-			"missing LICENSE",
-		]);
+		).toEqual(["missing README.md", "missing LICENSE"]);
 	});
 
 	test("the main package ships no native file and no local build folder", () => {
@@ -127,22 +111,14 @@ describe("check-pack", () => {
 
 	test("a platform package ships no second native file", () => {
 		expect(
-			packProblems(x64, [
-				...complete(x64),
-				"package/electron-as-wallpaper.win32-arm64-msvc.node",
-			]),
+			packProblems(x64, [...complete(x64), "package/electron-as-wallpaper.win32-arm64-msvc.node"]),
 		).toEqual([
 			"ships the native file electron-as-wallpaper.win32-arm64-msvc.node, which package.json main does not name",
 		]);
 	});
 
 	test("a source map in the tarball fails", () => {
-		expect(
-			packProblems(pkg, [
-				...complete(pkg),
-				"package/dist/main.js.map",
-			]),
-		).toEqual([
+		expect(packProblems(pkg, [...complete(pkg), "package/dist/main.js.map"])).toEqual([
 			"ships the source map dist/main.js.map",
 		]);
 	});
@@ -152,20 +128,8 @@ describe("check-pack", () => {
 			packTargets({
 				bin: "./bin/x.js",
 				module: "./m.js",
-				exports: {
-					".": {
-						import: {
-							types: "./a.d.ts",
-							default: "./a.js",
-						},
-					},
-				},
+				exports: { ".": { import: { types: "./a.d.ts", default: "./a.js" } } },
 			}),
-		).toEqual([
-			"a.d.ts",
-			"a.js",
-			"bin/x.js",
-			"m.js",
-		]);
+		).toEqual(["a.d.ts", "a.js", "bin/x.js", "m.js"]);
 	});
 });

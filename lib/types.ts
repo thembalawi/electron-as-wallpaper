@@ -29,13 +29,7 @@ export interface Rect {
  *   {@link monitors} reports. Convert Electron's DIP rects with
  *   `screen.dipToScreenRect(null, rect)`.
  */
-export type Placement =
-	| "keep"
-	| "span"
-	| {
-			monitor: number | string;
-	  }
-	| Rect;
+export type Placement = "keep" | "span" | { monitor: number | string } | Rect;
 
 /** Options for {@link attach}; every one is optional. */
 export interface AttachOptions {
@@ -127,19 +121,9 @@ export interface WallpaperState {
 	 * The placement the window was attached with; `{ monitor: { x, y } }` names
 	 * the monitor that contains that screen point.
 	 */
-	placement:
-		| Placement
-		| {
-				monitor: {
-					x: number;
-					y: number;
-				};
-		  };
+	placement: Placement | { monitor: { x: number; y: number } };
 	/** Whether mouse and keyboard input is forwarded to the window. */
-	input: {
-		mouse: boolean;
-		keyboard: boolean;
-	};
+	input: { mouse: boolean; keyboard: boolean };
 	/** The window's screen rect, in the units of {@link Rect}. */
 	rect: Rect;
 	/** {@link MonitorInfo.scale} of the monitor holding most of the window. */
@@ -293,9 +277,7 @@ export interface WallpaperEvents {
 		},
 	];
 	/** Visibility changed on a monitor that holds an attached window. */
-	visibility: [
-		event: MonitorVisibility,
-	];
+	visibility: [event: MonitorVisibility];
 	/** The desktop shell restarted; `crashLoop` is true on a second restart within 30 s. */
 	"shell-restarted": [
 		event: {

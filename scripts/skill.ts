@@ -1,6 +1,13 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type FieldReference, type Reference, referenceOf, type Sample, type TypeReference } from "./reference";
+
+import {
+	type FieldReference,
+	type Reference,
+	referenceOf,
+	type Sample,
+	type TypeReference,
+} from "./reference";
 import { SUPPORT } from "./support";
 
 const ROOT = join(import.meta.dir, "..");
@@ -60,10 +67,7 @@ function fieldTable(fields: readonly FieldReference[], withDefault: boolean): st
 			? `| ${name} | ${type} | ${fallback} | ${cell(field.doc)} |`
 			: `| ${name} | ${type} | ${cell(field.doc)} |`;
 	});
-	return [
-		head,
-		...rows,
-	].join("\n");
+	return [head, ...rows].join("\n");
 }
 
 function typeSection(type: TypeReference): string {
@@ -186,11 +190,7 @@ function apiMarkdown(reference: Reference): string {
 				`### \`${fn.name}\``,
 				fence("ts", fn.signature),
 				linked(fn.doc),
-				...(params.length > 0
-					? [
-							params.join("\n"),
-						]
-					: []),
+				...(params.length > 0 ? [params.join("\n")] : []),
 			].join("\n\n");
 		})
 		.join("\n\n");
@@ -244,7 +244,9 @@ ${events}
 }
 
 function recipesMarkdown(reference: Reference): string {
-	const recipes = reference.samples.map((s) => `## ${s.id}\n\n${s.title}\n\n${fence(s.language, s.code)}`).join("\n\n");
+	const recipes = reference.samples
+		.map((s) => `## ${s.id}\n\n${s.title}\n\n${fence(s.language, s.code)}`)
+		.join("\n\n");
 	return `# ${reference.name} ${reference.version} recipes
 
 Complete samples, each compiled against the library. Call everything from Electron's main process.
@@ -257,37 +259,20 @@ ${recipes}
 
 export function skillOf(reference: Reference): Map<string, string> {
 	return new Map([
-		[
-			"SKILL.md",
-			skillMarkdown(reference),
-		],
-		[
-			"references/api.md",
-			apiMarkdown(reference),
-		],
-		[
-			"references/events.md",
-			eventsMarkdown(reference),
-		],
-		[
-			"references/recipes.md",
-			recipesMarkdown(reference),
-		],
+		["SKILL.md", skillMarkdown(reference)],
+		["references/api.md", apiMarkdown(reference)],
+		["references/events.md", eventsMarkdown(reference)],
+		["references/recipes.md", recipesMarkdown(reference)],
 	]);
 }
 
 if (import.meta.main) {
 	const reference = referenceOf();
 	const dir = join(ROOT, skillDir(reference.name));
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 	for (const [file, text] of skillOf(reference)) {
 		const path = join(dir, file);
-		mkdirSync(dirname(path), {
-			recursive: true,
-		});
+		mkdirSync(dirname(path), { recursive: true });
 		writeFileSync(path, text);
 	}
 	console.log(`wrote ${skillDir(reference.name)}/`);

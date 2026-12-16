@@ -19,7 +19,9 @@ describe("nativeCandidates", () => {
 			"@mbalawi/electron-as-wallpaper-win32-x64",
 			path.join("repo", "npm", "win32-x64", "electron-as-wallpaper.win32-x64-msvc.node"),
 		]);
-		expect(nativeCandidates("win32", "arm64", lib)?.[0]).toBe("@mbalawi/electron-as-wallpaper-win32-arm64");
+		expect(nativeCandidates("win32", "arm64", lib)?.[0]).toBe(
+			"@mbalawi/electron-as-wallpaper-win32-arm64",
+		);
 		expect(nativeCandidates("linux", "x64", lib)).toEqual([
 			"@mbalawi/electron-as-wallpaper-linux-x64",
 			path.join("repo", "npm", "linux-x64", "electron-as-wallpaper.linux-x64-gnu.node"),
@@ -27,7 +29,9 @@ describe("nativeCandidates", () => {
 		expect(nativeCandidates("darwin", "arm64", lib)?.[1]).toBe(
 			path.join("repo", "npm", "darwin-arm64", "electron-as-wallpaper.darwin-arm64.node"),
 		);
-		expect(nativeCandidates("darwin", "x64", lib)?.[0]).toBe("@mbalawi/electron-as-wallpaper-darwin-x64");
+		expect(nativeCandidates("darwin", "x64", lib)?.[0]).toBe(
+			"@mbalawi/electron-as-wallpaper-darwin-x64",
+		);
 	});
 
 	test("has a prebuilt package for each platform package", () => {
@@ -61,7 +65,9 @@ describe("nativeCandidates", () => {
 
 	test("package names match the platform packages in npm/", async () => {
 		for (const [key, { pkg, file }] of Object.entries(PREBUILT)) {
-			const manifest = await Bun.file(path.join(import.meta.dir, "..", "npm", key, "package.json")).json();
+			const manifest = await Bun.file(
+				path.join(import.meta.dir, "..", "npm", key, "package.json"),
+			).json();
 			const root = await Bun.file(path.join(import.meta.dir, "..", "package.json")).json();
 			expect(manifest.name).toBe(pkg);
 			expect(manifest.main).toBe(file);
@@ -73,9 +79,7 @@ describe("nativeCandidates", () => {
 
 describe("loadFailureMessage", () => {
 	test("gives the app hint and the development hint apart", () => {
-		const message = loadFailureMessage("win32-x64", [
-			"a: Cannot find module",
-		]);
+		const message = loadFailureMessage("win32-x64", ["a: Cannot find module"]);
 		const lines = message.split("\n");
 		expect(lines[1]).toStartWith("In an app:");
 		expect(lines[1]).toContain("@mbalawi/electron-as-wallpaper-win32-x64");
@@ -114,40 +118,18 @@ describe("hwndKey", () => {
 
 describe("handleBuffer", () => {
 	test("lays out a handle as Electron does on each system", () => {
-		expect(handleBuffer("10485762", "linux")).toEqual(
-			Buffer.from([
-				0x02,
-				0x00,
-				0xa0,
-				0x00,
-			]),
-		);
+		expect(handleBuffer("10485762", "linux")).toEqual(Buffer.from([0x02, 0x00, 0xa0, 0x00]));
 		expect(handleBuffer("131844", "win32").length).toBe(8);
 		expect(handleBuffer("131844", "darwin").length).toBe(8);
 	});
 
 	test("is the inverse of hwndKey", () => {
 		for (const [key, platform] of [
-			[
-				"10485762",
-				"linux",
-			],
-			[
-				"4294967294",
-				"linux",
-			],
-			[
-				"4294967312",
-				"win32",
-			],
-			[
-				"-2",
-				"win32",
-			],
-			[
-				"105553116266496",
-				"darwin",
-			],
+			["10485762", "linux"],
+			["4294967294", "linux"],
+			["4294967312", "win32"],
+			["-2", "win32"],
+			["105553116266496", "darwin"],
 		] as const) {
 			expect(hwndKey(handleBuffer(key, platform))).toBe(key);
 		}

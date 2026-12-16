@@ -13,20 +13,11 @@ import { app, BrowserWindow } from "electron";
 import { attach } from "electron-as-wallpaper";
 
 void app.whenReady().then(() => {
-	const window = new BrowserWindow({
-		frame: false,
-		show: false,
-		skipTaskbar: true,
-	});
+	const window = new BrowserWindow({ frame: false, show: false, skipTaskbar: true });
 	void window.loadFile("wallpaper.html");
 	window.once("ready-to-show", () => window.showInactive());
 
-	attach(window, {
-		placement: {
-			monitor: "primary",
-		},
-		forwardMouseInput: true,
-	});
+	attach(window, { placement: { monitor: "primary" }, forwardMouseInput: true });
 });
 ```
 
@@ -57,22 +48,10 @@ import { BrowserWindow } from "electron";
 import { attach, monitors } from "electron-as-wallpaper";
 
 const windows = monitors().map((monitor) => {
-	const window = new BrowserWindow({
-		frame: false,
-		show: false,
-		skipTaskbar: true,
-	});
-	void window.loadFile("wallpaper.html", {
-		query: {
-			monitor: monitor.device,
-		},
-	});
+	const window = new BrowserWindow({ frame: false, show: false, skipTaskbar: true });
+	void window.loadFile("wallpaper.html", { query: { monitor: monitor.device } });
 	window.once("ready-to-show", () => window.showInactive());
-	attach(window, {
-		placement: {
-			monitor: monitor.device,
-		},
-	});
+	attach(window, { placement: { monitor: monitor.device } });
 	return window;
 });
 
@@ -115,16 +94,10 @@ import { BrowserWindow } from "electron";
 import { attach, wallpaper } from "electron-as-wallpaper";
 
 function createWallpaper(): BrowserWindow {
-	const window = new BrowserWindow({
-		frame: false,
-		show: false,
-		skipTaskbar: true,
-	});
+	const window = new BrowserWindow({ frame: false, show: false, skipTaskbar: true });
 	void window.loadFile("wallpaper.html");
 	window.once("ready-to-show", () => window.showInactive());
-	attach(window, {
-		placement: "span",
-	});
+	attach(window, { placement: "span" });
 	return window;
 }
 
@@ -160,9 +133,6 @@ void app.whenReady().then(() => {
 	void window.loadFile("clock.html");
 	window.once("ready-to-show", () => window.showInactive());
 
-	attach(window, {
-		transparent: true,
-		placement: "keep",
-	});
+	attach(window, { transparent: true, placement: "keep" });
 });
 ```

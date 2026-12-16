@@ -1,18 +1,21 @@
 {
 	"name": "@mbalawi/electron-as-wallpaper-linux-x64",
 	"version": "3.0.0",
-	"author": "mbalawi (https://mbalawi.com)",
 	"description": "Prebuilt native addon of electron-as-wallpaper, the linux-x64 build",
+	"homepage": "https://mbalawi.com/electron-as-wallpaper",
+	"bugs": {
+		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
+	},
+	"license": "MIT",
+	"author": "mbalawi (https://mbalawi.com)",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/thembalawi/electron-as-wallpaper.git",
 		"directory": "npm/linux-x64"
 	},
-	"bugs": {
-		"url": "https://github.com/thembalawi/electron-as-wallpaper/issues"
-	},
-	"homepage": "https://mbalawi.com/electron-as-wallpaper",
-	"license": "MIT",
+	"files": [
+		"electron-as-wallpaper.linux-x64-gnu.node"
+	],
 	"os": [
 		"linux"
 	],
@@ -23,9 +26,6 @@
 		"glibc"
 	],
 	"main": "electron-as-wallpaper.linux-x64-gnu.node",
-	"files": [
-		"electron-as-wallpaper.linux-x64-gnu.node"
-	],
 	"publishConfig": {
 		"access": "public"
 	}

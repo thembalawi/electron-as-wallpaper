@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+
 import ts from "typescript";
 
 export interface FieldReference {
@@ -81,9 +82,7 @@ const ROOT = join(import.meta.dir, "..");
 const EVENTS = "WallpaperEvents";
 const CAPABILITIES = "Capabilities";
 
-const printer = ts.createPrinter({
-	removeComments: true,
-});
+const printer = ts.createPrinter({ removeComments: true });
 
 function textOf(node: ts.TypeNode): string {
 	return printer
@@ -115,12 +114,12 @@ function tagOf(symbol: ts.Symbol, checker: ts.TypeChecker, name: string): string
 function typeTextOf(symbol: ts.Symbol, checker: ts.TypeChecker): string {
 	const declaration = symbol.valueDeclaration;
 	if (
-		declaration !== undefined
-		&& (ts.isPropertySignature(declaration)
-			|| ts.isParameter(declaration)
-			|| ts.isPropertyDeclaration(declaration)
-			|| ts.isVariableDeclaration(declaration))
-		&& declaration.type !== undefined
+		declaration !== undefined &&
+		(ts.isPropertySignature(declaration) ||
+			ts.isParameter(declaration) ||
+			ts.isPropertyDeclaration(declaration) ||
+			ts.isVariableDeclaration(declaration)) &&
+		declaration.type !== undefined
 	) {
 		return textOf(declaration.type);
 	}
@@ -132,26 +131,40 @@ function typeTextOf(symbol: ts.Symbol, checker: ts.TypeChecker): string {
 }
 
 function fieldsOf(type: ts.Type, checker: ts.TypeChecker): FieldReference[] {
-	return checker.getPropertiesOfType(type).map((property) => ({
-		name: property.name,
-		type: typeTextOf(property, checker),
-		optional: (property.flags & ts.SymbolFlags.Optional) !== 0,
-		doc: docOf(property, checker),
-		default: tagOf(property, checker, "default"),
-	}));
+	return checker
+		.getPropertiesOfType(type)
+		.map((property) => ({
+			name: property.name,
+			type: typeTextOf(property, checker),
+			optional: (property.flags & ts.SymbolFlags.Optional) !== 0,
+			doc: docOf(property, checker),
+			default: tagOf(property, checker, "default"),
+		}));
 }
 
-function functionOf(name: string, symbol: ts.Symbol, signature: ts.Signature, checker: ts.TypeChecker) {
+function functionOf(
+	name: string,
+	symbol: ts.Symbol,
+	signature: ts.Signature,
+	checker: ts.TypeChecker,
+) {
 	const params = signature.parameters.map((parameter) => {
 		const declaration = parameter.valueDeclaration;
 		return {
 			name: parameter.name,
 			type: typeTextOf(parameter, checker),
-			optional: declaration !== undefined && ts.isParameter(declaration) && checker.isOptionalParameter(declaration),
+			optional:
+				declaration !== undefined &&
+				ts.isParameter(declaration) &&
+				checker.isOptionalParameter(declaration),
 			doc: docOf(parameter, checker),
 		};
 	});
-	const returns = checker.typeToString(signature.getReturnType(), undefined, ts.TypeFormatFlags.NoTruncation);
+	const returns = checker.typeToString(
+		signature.getReturnType(),
+		undefined,
+		ts.TypeFormatFlags.NoTruncation,
+	);
 	return {
 		name,
 		signature: `${name}(${params.map((p) => `${p.name}${p.optional ? "?" : ""}: ${p.type}`).join(", ")}): ${returns}`,
@@ -186,7 +199,10 @@ function typeOf(symbol: ts.Symbol, checker: ts.TypeChecker): TypeReference {
 function eventsOf(symbol: ts.Symbol, checker: ts.TypeChecker): EventReference[] {
 	return checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol)).map((property) => {
 		const declaration = property.valueDeclaration;
-		const tuple = declaration !== undefined && ts.isPropertySignature(declaration) ? declaration.type : undefined;
+		const tuple =
+			declaration !== undefined && ts.isPropertySignature(declaration)
+				? declaration.type
+				: undefined;
 		const first = tuple !== undefined && ts.isTupleTypeNode(tuple) ? tuple.elements[0] : undefined;
 		const payload = first !== undefined && ts.isNamedTupleMember(first) ? first.type : first;
 		if (payload === undefined) {
@@ -204,15 +220,7 @@ function eventsOf(symbol: ts.Symbol, checker: ts.TypeChecker): EventReference[] 
 export function apiOf(entry: string): Api {
 	const config = ts.readConfigFile(join(ROOT, "tsconfig.json"), (file) => ts.sys.readFile(file));
 	const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT);
-	const program = ts.createProgram(
-		[
-			entry,
-		],
-		{
-			...options,
-			noEmit: true,
-		},
-	);
+	const program = ts.createProgram([entry], { ...options, noEmit: true });
 	const problems = ts.getPreEmitDiagnostics(program);
 	if (problems.length > 0) {
 		throw new Error(
@@ -229,14 +237,10 @@ export function apiOf(entry: string): Api {
 	if (moduleSymbol === undefined) {
 		throw new Error(`${entry} is not a module`);
 	}
-	const api: Api = {
-		functions: [],
-		constants: [],
-		types: [],
-		events: [],
-	};
+	const api: Api = { functions: [], constants: [], types: [], events: [] };
 	for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-		const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+		const symbol =
+			exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
 		const name = exported.name;
 		if (name === "default") {
 			continue;
@@ -252,11 +256,7 @@ export function apiOf(entry: string): Api {
 		if (symbol.flags & ts.SymbolFlags.Function && signature !== undefined) {
 			api.functions.push(functionOf(name, symbol, signature, checker));
 		} else if (symbol.flags & ts.SymbolFlags.Variable) {
-			api.constants.push({
-				name,
-				type: typeTextOf(symbol, checker),
-				doc: docOf(symbol, checker),
-			});
+			api.constants.push({ name, type: typeTextOf(symbol, checker), doc: docOf(symbol, checker) });
 		}
 	}
 	return api;
@@ -293,9 +293,7 @@ export function undocumented(api: Api): string[] {
 		}
 		fields(`event ${event.name}`, event.fields);
 	}
-	return [
-		...missing,
-	];
+	return [...missing];
 }
 
 export function minimumOf(range: string): string {
@@ -311,7 +309,9 @@ export function samplesOf(dir: string): Sample[] {
 		.filter((file) => file.endsWith(".ts"))
 		.sort()
 		.map((file) => {
-			const [first = "", ...rest] = readFileSync(join(dir, file), "utf8").replaceAll("\r\n", "\n").split("\n");
+			const [first = "", ...rest] = readFileSync(join(dir, file), "utf8")
+				.replaceAll("\r\n", "\n")
+				.split("\n");
 			const title = /^\/\/ (\S.*)$/.exec(first)?.[1]?.trim();
 			if (title === undefined) {
 				throw new Error(`examples/docs/${file}: the first line must be a "// title" comment`);
@@ -356,7 +356,8 @@ export function referenceOf(root: string = ROOT): Reference {
 }
 
 if (import.meta.main) {
-	const out = process.argv[2] !== undefined ? resolve(process.argv[2]) : join(ROOT, "dist", "reference.json");
+	const out =
+		process.argv[2] !== undefined ? resolve(process.argv[2]) : join(ROOT, "dist", "reference.json");
 	const reference = referenceOf();
 	const missing = undocumented(reference);
 	if (missing.length > 0) {
@@ -365,9 +366,7 @@ if (import.meta.main) {
 		}
 		process.exit(1);
 	}
-	mkdirSync(dirname(out), {
-		recursive: true,
-	});
+	mkdirSync(dirname(out), { recursive: true });
 	await Bun.write(out, `${JSON.stringify(reference, null, "\t")}\n`);
 	console.log(`wrote ${out}`);
 }

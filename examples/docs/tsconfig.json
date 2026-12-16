@@ -1,13 +1,5 @@
 {
 	"extends": "../../tsconfig.json",
-	"compilerOptions": {
-		"paths": {
-			"electron-as-wallpaper": [
-				"../../lib/main.ts"
-			]
-		}
-	},
-	"include": [
-		"."
-	]
+	"compilerOptions": { "paths": { "electron-as-wallpaper": ["../../lib/main.ts"] } },
+	"include": ["."]
 }

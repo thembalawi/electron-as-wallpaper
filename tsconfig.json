@@ -3,12 +3,8 @@
 		"target": "ESNext",
 		"module": "ESNext",
 		"moduleResolution": "bundler",
-		"lib": [
-			"ESNext"
-		],
-		"types": [
-			"bun"
-		],
+		"lib": ["ESNext"],
+		"types": ["bun"],
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
 		"noFallthroughCasesInSwitch": true,
@@ -21,12 +17,6 @@
 		"forceConsistentCasingInFileNames": true,
 		"resolveJsonModule": true
 	},
-	"include": [
-		"lib",
-		"test",
-		"scripts"
-	],
-	"exclude": [
-		"dist"
-	]
+	"include": ["lib", "test", "scripts"],
+	"exclude": ["dist"]
 }

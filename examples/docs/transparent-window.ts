@@ -14,8 +14,5 @@ void app.whenReady().then(() => {
 	void window.loadFile("clock.html");
 	window.once("ready-to-show", () => window.showInactive());
 
-	attach(window, {
-		transparent: true,
-		placement: "keep",
-	});
+	attach(window, { transparent: true, placement: "keep" });
 });

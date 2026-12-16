@@ -21,11 +21,7 @@ export interface WheelSettings {
 	page: boolean;
 }
 
-export const DEFAULT_WHEEL: WheelSettings = {
-	lines: 3,
-	chars: 3,
-	page: false,
-};
+export const DEFAULT_WHEEL: WheelSettings = { lines: 3, chars: 3, page: false };
 
 const PIXELS_PER_LINE = 100 / 3;
 const WHEEL_DELTA = 120;
@@ -34,10 +30,7 @@ const WHEEL_DELTA = 120;
  * Pixels per notch where the addon reads no wheel settings: measured with Electron 45.7 on X11, the core's units on
  * macOS.
  */
-export const NOTCH_PIXELS: Readonly<Record<string, number>> = {
-	linux: 120,
-	darwin: 100,
-};
+export const NOTCH_PIXELS: Readonly<Record<string, number>> = { linux: 120, darwin: 100 };
 
 /**
  * Positive core `deltaY` is away from the user: the vertical sign is kept, the horizontal one flipped, as
@@ -48,13 +41,7 @@ export function wheelDeltas(
 	coreY: number,
 	wheel: WheelSettings,
 	platform = "win32",
-): {
-	deltaX: number;
-	deltaY: number;
-	wheelTicksX: number;
-	wheelTicksY: number;
-	page: boolean;
-} {
+): { deltaX: number; deltaY: number; wheelTicksX: number; wheelTicksY: number; page: boolean } {
 	const wheelTicksX = coreX === 0 ? 0 : -coreX / WHEEL_DELTA;
 	const wheelTicksY = coreY / WHEEL_DELTA;
 	const pixels = (ticks: number, perNotch: number) => {
@@ -72,13 +59,7 @@ export function wheelDeltas(
 		};
 	}
 	if (wheel.page && coreY !== 0) {
-		return {
-			deltaX: 0,
-			deltaY: wheelTicksY,
-			wheelTicksX: 0,
-			wheelTicksY,
-			page: true,
-		};
+		return { deltaX: 0, deltaY: wheelTicksY, wheelTicksX: 0, wheelTicksY, page: true };
 	}
 	return {
 		deltaX: pixels(wheelTicksX, wheel.chars * PIXELS_PER_LINE),
@@ -90,12 +71,7 @@ export function wheelDeltas(
 }
 
 export function newInputState(): InputState {
-	return {
-		inside: false,
-		x: 0,
-		y: 0,
-		buttons: new Set(),
-	};
+	return { inside: false, x: 0, y: 0, buttons: new Set() };
 }
 
 const BUTTON_MODIFIER: Record<Button, Modifier> = {
@@ -122,9 +98,7 @@ function modifierList(modifiers: NativeModifiers, extra: Modifier[] = []): Modif
 }
 
 function buttonModifiers(state: InputState): Modifier[] {
-	return [
-		...state.buttons,
-	].map((button) => BUTTON_MODIFIER[button]);
+	return [...state.buttons].map((button) => BUTTON_MODIFIER[button]);
 }
 
 function dip(value: number, scale: number): number {
@@ -147,12 +121,7 @@ export function toElectronInput(
 	const enter = (x: number, y: number, modifiers: Modifier[]) => {
 		if (!state.inside) {
 			state.inside = true;
-			out.push({
-				type: "mouseEnter",
-				x,
-				y,
-				modifiers,
-			});
+			out.push({ type: "mouseEnter", x, y, modifiers });
 		}
 		state.x = x;
 		state.y = y;
@@ -164,12 +133,7 @@ export function toElectronInput(
 			const y = dip(input.y, scale);
 			const modifiers = modifierList(input.modifiers, buttonModifiers(state));
 			enter(x, y, modifiers);
-			out.push({
-				type: "mouseMove",
-				x,
-				y,
-				modifiers,
-			});
+			out.push({ type: "mouseMove", x, y, modifiers });
 			break;
 		}
 		case "mouseDown":
@@ -201,24 +165,12 @@ export function toElectronInput(
 			const modifiers = modifierList(input.modifiers, buttonModifiers(state));
 			enter(x, y, modifiers);
 			const { page, ...deltas } = wheelDeltas(input.deltaX, input.deltaY, wheel, platform);
-			out.push({
-				type: "mouseWheel",
-				x,
-				y,
-				...deltas,
-				canScroll: !page,
-				modifiers,
-			});
+			out.push({ type: "mouseWheel", x, y, ...deltas, canScroll: !page, modifiers });
 			break;
 		}
 		case "mouseLeave": {
 			if (state.inside) {
-				out.push({
-					type: "mouseLeave",
-					x: state.x,
-					y: state.y,
-					modifiers: [],
-				});
+				out.push({ type: "mouseLeave", x: state.x, y: state.y, modifiers: [] });
 			}
 			state.inside = false;
 			state.buttons.clear();
@@ -235,11 +187,7 @@ export function toElectronInput(
 			const modifiers = modifierList(input.modifiers, extra);
 			const keyCode = keyCodeFor(input.vk);
 			if (keyCode) {
-				out.push({
-					type: input.down ? "keyDown" : "keyUp",
-					keyCode,
-					modifiers,
-				});
+				out.push({ type: input.down ? "keyDown" : "keyUp", keyCode, modifiers });
 			}
 			if (input.down) {
 				let text = input.text;
@@ -247,11 +195,7 @@ export function toElectronInput(
 					text = "\r";
 				}
 				for (const char of text ?? "") {
-					out.push({
-						type: "char",
-						keyCode: char,
-						modifiers,
-					});
+					out.push({ type: "char", keyCode: char, modifiers });
 				}
 			}
 			break;

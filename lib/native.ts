@@ -2,7 +2,15 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { DesktopIcons, DesktopMode, KeyboardAccess, Level, MonitorInfo, Rect, WallpaperState } from "./types";
+import type {
+	DesktopIcons,
+	DesktopMode,
+	KeyboardAccess,
+	Level,
+	MonitorInfo,
+	Rect,
+	WallpaperState,
+} from "./types";
 
 export interface NativePlacement {
 	kind: "keep" | "span" | "primary" | "index" | "device" | "rect";
@@ -44,12 +52,7 @@ export interface NativeModifiers {
 export type NativeButton = "left" | "right" | "middle" | "back" | "forward" | "unknown";
 
 export type NativeInput =
-	| {
-			kind: "mouseMove";
-			x: number;
-			y: number;
-			modifiers: NativeModifiers;
-	  }
+	| { kind: "mouseMove"; x: number; y: number; modifiers: NativeModifiers }
 	| {
 			kind: "mouseDown" | "mouseUp";
 			x: number;
@@ -66,9 +69,7 @@ export type NativeInput =
 			deltaY: number;
 			modifiers: NativeModifiers;
 	  }
-	| {
-			kind: "mouseLeave";
-	  }
+	| { kind: "mouseLeave" }
 	| {
 			kind: "key";
 			vk: number;
@@ -87,49 +88,15 @@ export interface NativeVisibility {
 }
 
 export type NativeEvent =
-	| ({
-			type: "attached";
-			hwnd: string;
-	  } & NativeAttached)
-	| {
-			type: "attach-failed";
-			hwnd: string;
-			error: string;
-			dump: string;
-	  }
-	| {
-			type: "reattached";
-			hwnd: string;
-			cause: string;
-	  }
-	| {
-			type: "detached";
-			hwnd: string;
-	  }
-	| {
-			type: "lost";
-			hwnd: string;
-			cause: string;
-	  }
-	| {
-			type: "geometry";
-			hwnd: string;
-			rect: Rect;
-			scale: number;
-			monitor: string | null;
-	  }
-	| ({
-			type: "visibility";
-	  } & NativeVisibility)
-	| {
-			type: "input";
-			hwnd: string;
-			input: NativeInput;
-	  }
-	| {
-			type: "shell-restarted";
-			crashLoop: boolean;
-	  };
+	| ({ type: "attached"; hwnd: string } & NativeAttached)
+	| { type: "attach-failed"; hwnd: string; error: string; dump: string }
+	| { type: "reattached"; hwnd: string; cause: string }
+	| { type: "detached"; hwnd: string }
+	| { type: "lost"; hwnd: string; cause: string }
+	| { type: "geometry"; hwnd: string; rect: Rect; scale: number; monitor: string | null }
+	| ({ type: "visibility" } & NativeVisibility)
+	| { type: "input"; hwnd: string; input: NativeInput }
+	| { type: "shell-restarted"; crashLoop: boolean };
 
 export interface NativeCapabilities {
 	supported: boolean;
@@ -156,22 +123,10 @@ export interface Native {
 	desktopIconsVisible(): boolean;
 	setDesktopIconsVisible(visible: boolean): void;
 	unlayer(handle: Buffer): void;
-	wheelSettings(): {
-		lines: number;
-		chars: number;
-		page: boolean;
-	};
+	wheelSettings(): { lines: number; chars: number; page: boolean };
 }
 
-export const PREBUILT: Readonly<
-	Record<
-		string,
-		{
-			pkg: string;
-			file: string;
-		}
-	>
-> = {
+export const PREBUILT: Readonly<Record<string, { pkg: string; file: string }>> = {
 	"win32-x64": {
 		pkg: "@mbalawi/electron-as-wallpaper-win32-x64",
 		file: "electron-as-wallpaper.win32-x64-msvc.node",
@@ -207,10 +162,7 @@ export function nativeCandidates(platform: string, arch: string, libDir: string)
 	if (!prebuilt) {
 		return null;
 	}
-	return [
-		prebuilt.pkg,
-		path.join(libDir, "..", "npm", key, prebuilt.file),
-	];
+	return [prebuilt.pkg, path.join(libDir, "..", "npm", key, prebuilt.file)];
 }
 
 export function unsupportedMessage(platform: string, arch: string): string {
@@ -266,7 +218,9 @@ export function hwndKey(handle: Buffer): string {
 	if (handle.length >= 4) {
 		return handle.readUInt32LE(0).toString();
 	}
-	throw new TypeError(`electron-as-wallpaper: invalid window handle buffer (${handle.length} bytes)`);
+	throw new TypeError(
+		`electron-as-wallpaper: invalid window handle buffer (${handle.length} bytes)`,
+	);
 }
 
 export function handleBuffer(key: string, platform: string): Buffer {

@@ -1,5 +1,6 @@
 import { readdirSync, rmSync } from "node:fs";
 import path from "node:path";
+
 import { $ } from "bun";
 
 interface Target {
@@ -8,14 +9,7 @@ interface Target {
 }
 
 interface PackageJson {
-	exports: Record<
-		string,
-		| string
-		| {
-				import: Target;
-				require: Target;
-		  }
-	>;
+	exports: Record<string, string | { import: Target; require: Target }>;
 }
 
 function nameOf(output: string, extension: ".js" | ".cjs"): string {
@@ -31,43 +25,35 @@ const codeExports = Object.values(pkg.exports).filter((entry) => typeof entry !=
 const names = codeExports.map((entry) => {
 	const name = nameOf(entry.import.default, ".js");
 	if (nameOf(entry.require.default, ".cjs") !== name) {
-		throw new Error(`package.json: ${entry.import.default} and ${entry.require.default} name different entries`);
+		throw new Error(
+			`package.json: ${entry.import.default} and ${entry.require.default} name different entries`,
+		);
 	}
 	return name;
 });
 const entrypoints = names.map((name) => `lib/${name}.ts`);
 
-rmSync("dist", {
-	recursive: true,
-	force: true,
-});
+rmSync("dist", { recursive: true, force: true });
 
 const shared = {
 	entrypoints,
 	root: "lib",
 	outdir: "dist",
 	target: "node",
-	external: [
-		"electron",
-	],
+	external: ["electron"],
 	minify: false,
 	sourcemap: "none",
 } satisfies Partial<Bun.BuildConfig>;
 
 const builds = [
-	await Bun.build({
-		...shared,
-		format: "esm",
-	}),
+	await Bun.build({ ...shared, format: "esm" }),
 	// Bun writes the build machine's own path for `import.meta.url` into a CommonJS bundle, so that build reads
 	// it from __filename: the loader finds the addon relative to the installed file.
 	await Bun.build({
 		...shared,
 		format: "cjs",
 		naming: "[dir]/[name].cjs",
-		define: {
-			"import.meta.url": "__moduleUrl",
-		},
+		define: { "import.meta.url": "__moduleUrl" },
 		banner: 'const __moduleUrl = require("node:url").pathToFileURL(__filename).href;',
 	}),
 ];
@@ -91,9 +77,7 @@ await Bun.write(
 try {
 	await $`bunx --bun tsc -p ${tsconfig}`;
 } finally {
-	rmSync(tsconfig, {
-		force: true,
-	});
+	rmSync(tsconfig, { force: true });
 }
 
 // tsc writes extensionless relative imports, which Node's ESM resolution rejects: give each import its
@@ -111,10 +95,7 @@ for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
 		queue.push(`${path.posix.join(path.posix.dirname(file), match[3] ?? "")}.d.ts`);
 	}
 }
-for (const file of readdirSync("dist", {
-	recursive: true,
-	encoding: "utf8",
-})) {
+for (const file of readdirSync("dist", { recursive: true, encoding: "utf8" })) {
 	const posix = file.replaceAll("\\", "/");
 	if (posix.endsWith(".d.ts") && !reached.has(posix)) {
 		rmSync(path.join("dist", file));
@@ -123,7 +104,10 @@ for (const file of readdirSync("dist", {
 for (const file of reached) {
 	const text = await Bun.file(path.join("dist", file)).text();
 	await Bun.write(path.join("dist", file), text.replaceAll(relative, "$1$2$3.js$2"));
-	await Bun.write(path.join("dist", file.replace(/\.d\.ts$/, ".d.cts")), text.replaceAll(relative, "$1$2$3.cjs$2"));
+	await Bun.write(
+		path.join("dist", file.replace(/\.d\.ts$/, ".d.cts")),
+		text.replaceAll(relative, "$1$2$3.cjs$2"),
+	);
 }
 
 for (const entry of codeExports) {

@@ -2,8 +2,21 @@ import { EventEmitter } from "node:events";
 
 import { app, BrowserWindow } from "electron";
 
-import { DEFAULT_WHEEL, type InputState, newInputState, toElectronInput, type WheelSettings } from "./input";
-import { handleBuffer, hwndKey, loadNative, type Native, type NativeEvent, waylandMessage } from "./native";
+import {
+	DEFAULT_WHEEL,
+	type InputState,
+	newInputState,
+	toElectronInput,
+	type WheelSettings,
+} from "./input";
+import {
+	handleBuffer,
+	hwndKey,
+	loadNative,
+	type Native,
+	type NativeEvent,
+	waylandMessage,
+} from "./native";
 import { toNativePlacement } from "./placement";
 import type {
 	AttachOptions,
@@ -55,9 +68,7 @@ interface Shared {
 }
 
 const SHARED = Symbol.for("electron-as-wallpaper");
-const scope = globalThis as typeof globalThis & {
-	[SHARED]?: Shared;
-};
+const scope = globalThis as typeof globalThis & { [SHARED]?: Shared };
 const shared: Shared = scope[SHARED] ?? {
 	entries: new Map(),
 	watched: new WeakSet(),
@@ -102,21 +113,19 @@ function wheelSettings(): WheelSettings {
 	}
 }
 
-function sendInput(
-	entry: Entry,
-	event: Extract<
-		NativeEvent,
-		{
-			type: "input";
-		}
-	>,
-): void {
+function sendInput(entry: Entry, event: Extract<NativeEvent, { type: "input" }>): void {
 	const { window } = entry;
 	if (window.isDestroyed() || window.webContents.isDestroyed()) {
 		return;
 	}
 	const wheel = event.input.kind === "wheel" ? wheelSettings() : DEFAULT_WHEEL;
-	for (const input of toElectronInput(event.input, entry.scale, entry.input, wheel, process.platform)) {
+	for (const input of toElectronInput(
+		event.input,
+		entry.scale,
+		entry.input,
+		wheel,
+		process.platform,
+	)) {
 		try {
 			window.webContents.sendInputEvent(input);
 		} catch {
@@ -140,43 +149,28 @@ function onNativeEvent(event: NativeEvent): void {
 				entry.scale = event.scale;
 			}
 			const { type: _type, hwnd, ...result } = event;
-			emit("attached", {
-				window: windowOf(hwnd),
-				...result,
-			});
+			emit("attached", { window: windowOf(hwnd), ...result });
 			return;
 		}
 		case "attach-failed":
 			try {
 				shared.native?.unlayer(handleOf(event.hwnd));
 			} catch {}
-			emit("attach-failed", {
-				window: windowOf(event.hwnd),
-				error: event.error,
-				dump: event.dump,
-			});
+			emit("attach-failed", { window: windowOf(event.hwnd), error: event.error, dump: event.dump });
 			return;
 		case "detached": {
 			const entry = entries.get(event.hwnd);
 			if (entry) {
 				entry.input = newInputState();
 			}
-			emit("detached", {
-				window: windowOf(event.hwnd),
-			});
+			emit("detached", { window: windowOf(event.hwnd) });
 			return;
 		}
 		case "lost":
-			emit("lost", {
-				window: windowOf(event.hwnd),
-				cause: event.cause as Cause,
-			});
+			emit("lost", { window: windowOf(event.hwnd), cause: event.cause as Cause });
 			return;
 		case "reattached":
-			emit("reattached", {
-				window: windowOf(event.hwnd),
-				cause: event.cause as Cause,
-			});
+			emit("reattached", { window: windowOf(event.hwnd), cause: event.cause as Cause });
 			return;
 		case "geometry": {
 			const entry = entries.get(event.hwnd);
@@ -200,9 +194,7 @@ function onNativeEvent(event: NativeEvent): void {
 			});
 			return;
 		case "shell-restarted":
-			emit("shell-restarted", {
-				crashLoop: event.crashLoop,
-			});
+			emit("shell-restarted", { crashLoop: event.crashLoop });
 			return;
 	}
 }
@@ -234,7 +226,10 @@ function assertWindow(window: unknown): asserts window is BrowserWindow {
  * wallpaper.
  */
 function track(window: BrowserWindow): Entry {
-	const wayland = waylandMessage(process.platform, app.commandLine.getSwitchValue("ozone-platform"));
+	const wayland = waylandMessage(
+		process.platform,
+		app.commandLine.getSwitchValue("ozone-platform"),
+	);
 	if (wayland) {
 		throw new Error(wayland);
 	}
@@ -242,12 +237,7 @@ function track(window: BrowserWindow): Entry {
 	const key = hwndKey(handle);
 	let entry = entries.get(key);
 	if (!entry || entry.window !== window) {
-		entry = {
-			window,
-			handle,
-			scale: 1,
-			input: newInputState(),
-		};
+		entry = { window, handle, scale: 1, input: newInputState() };
 		entries.set(key, entry);
 	}
 	if (!watched.has(window)) {
@@ -331,10 +321,7 @@ export function getState(window: BrowserWindow): WallpaperState | null {
 /** Turns mouse or keyboard forwarding on or off for an attached window; a missing flag keeps its value. */
 export function setInput(window: BrowserWindow, input: InputOptions): void {
 	assertWindow(window);
-	core().setInput(track(window).handle, {
-		mouse: input.mouse,
-		keyboard: input.keyboard,
-	});
+	core().setInput(track(window).handle, { mouse: input.mouse, keyboard: input.keyboard });
 }
 
 /** Moves an attached window. */

@@ -17,10 +17,7 @@ if (!own) {
 	console.error(`install-check: no platform package loads on ${ownKey}`);
 	process.exit(1);
 }
-for (const file of [
-	main,
-	...builtHere.map((p) => tarball(tarballName(p.pkg, version))),
-]) {
+for (const file of [main, ...builtHere.map((p) => tarball(tarballName(p.pkg, version)))]) {
 	if (!existsSync(file)) {
 		console.error(`install-check: missing ${file}; run bun run pack:all`);
 		process.exit(1);
@@ -32,22 +29,18 @@ function fail(message: string): never {
 	process.exit(1);
 }
 
-rmSync(dir, {
-	recursive: true,
-	force: true,
-});
-mkdirSync(dir, {
-	recursive: true,
-});
+rmSync(dir, { recursive: true, force: true });
+mkdirSync(dir, { recursive: true });
 const stub = path.join(dir, "electron-stub");
-mkdirSync(stub, {
-	recursive: true,
-});
+mkdirSync(stub, { recursive: true });
 writeFileSync(
 	path.join(stub, "package.json"),
 	'{"name":"electron","version":"45.0.0","main":"index.js","types":"index.d.ts"}',
 );
-writeFileSync(path.join(stub, "index.js"), "exports.BrowserWindow = class {};\nexports.app = {};\n");
+writeFileSync(
+	path.join(stub, "index.js"),
+	"exports.BrowserWindow = class {};\nexports.app = {};\n",
+);
 writeFileSync(
 	path.join(stub, "index.d.ts"),
 	"export declare class BrowserWindow {}\nexport declare const app: { commandLine: { getSwitchValue(name: string): string } };\n",
@@ -58,9 +51,7 @@ for (const p of PLATFORMS) {
 		overrides[p.pkg] = `file:${tarball(tarballName(p.pkg, version))}`;
 	} else {
 		const standIn = path.join(dir, "stand-in", p.key);
-		mkdirSync(standIn, {
-			recursive: true,
-		});
+		mkdirSync(standIn, { recursive: true });
 		writeFileSync(
 			path.join(standIn, "package.json"),
 			await Bun.file(path.join(root, "npm", p.key, "package.json")).text(),
@@ -74,10 +65,7 @@ writeFileSync(
 		{
 			name: "install-check",
 			private: true,
-			dependencies: {
-				"electron-as-wallpaper": `file:${main}`,
-				electron: "file:./electron-stub",
-			},
+			dependencies: { "electron-as-wallpaper": `file:${main}`, electron: "file:./electron-stub" },
 			overrides,
 		},
 		null,
@@ -90,40 +78,26 @@ const noRust = (process.env.PATH ?? process.env.Path ?? "")
 	.split(separator)
 	.filter((entry) => !/[\\/]\.cargo[\\/]|[\\/]rustup[\\/]/i.test(entry))
 	.join(separator);
-const env = {
-	...process.env,
-	PATH: noRust,
-	Path: noRust,
-	CARGO: "",
-	RUSTUP_TOOLCHAIN: "",
-};
-const cargo = Bun.which("cargo", {
-	PATH: noRust,
-});
+const env = { ...process.env, PATH: noRust, Path: noRust, CARGO: "", RUSTUP_TOOLCHAIN: "" };
+const cargo = Bun.which("cargo", { PATH: noRust });
 console.log(`cargo on PATH for the install: ${cargo ?? "none"}`);
 if (cargo) {
 	fail("cargo is still reachable");
 }
 
-const install = Bun.spawnSync(
-	[
-		process.execPath,
-		"install",
-		"--no-cache",
-	],
-	{
-		cwd: dir,
-		env,
-		stdout: "pipe",
-		stderr: "pipe",
-	},
-);
+const install = Bun.spawnSync([process.execPath, "install", "--no-cache"], {
+	cwd: dir,
+	env,
+	stdout: "pipe",
+	stderr: "pipe",
+});
 console.log(install.stdout.toString() + install.stderr.toString());
 if (install.exitCode !== 0) {
 	fail(`bun install exited ${install.exitCode}`);
 }
 
-const installed = (name: string) => existsSync(path.join(dir, "node_modules", ...name.split("/"), "package.json"));
+const installed = (name: string) =>
+	existsSync(path.join(dir, "node_modules", ...name.split("/"), "package.json"));
 if (!installed("electron-as-wallpaper")) {
 	fail("electron-as-wallpaper is not installed");
 }
@@ -145,12 +119,8 @@ for (const p of builtHere) {
 	}
 	const text = Buffer.from(await Bun.file(file).arrayBuffer()).toString("latin1");
 	if (p.os === "win32") {
-		const imports = [
-			...new Set(text.match(/(?:vcruntime|msvcp)[0-9_]*\.dll/gi) ?? []),
-		];
-		const crt = [
-			...new Set(text.match(/api-ms-win-crt-[a-z0-9-]+\.dll/gi) ?? []),
-		];
+		const imports = [...new Set(text.match(/(?:vcruntime|msvcp)[0-9_]*\.dll/gi) ?? [])];
+		const crt = [...new Set(text.match(/api-ms-win-crt-[a-z0-9-]+\.dll/gi) ?? [])];
 		console.log(
 			`${p.key} addon runtime imports: ${imports.length ? imports.join(", ") : "none"}; ucrt: ${crt.length ? crt.join(", ") : "none"}`,
 		);
@@ -158,9 +128,9 @@ for (const p of builtHere) {
 			fail(`${p.key} addon imports ${imports.join(", ")}`);
 		}
 	} else if (p.os === "linux") {
-		const versions = [
-			...new Set(text.match(/GLIBC_[0-9]+(?:\.[0-9]+)+/g) ?? []),
-		].map((v) => v.slice("GLIBC_".length).split(".").map(Number));
+		const versions = [...new Set(text.match(/GLIBC_[0-9]+(?:\.[0-9]+)+/g) ?? [])].map((v) =>
+			v.slice("GLIBC_".length).split(".").map(Number),
+		);
 		versions.sort((a, b) => {
 			for (let i = 0; i < Math.max(a.length, b.length); i++) {
 				const d = (a[i] ?? 0) - (b[i] ?? 0);
@@ -170,7 +140,9 @@ for (const p of builtHere) {
 			}
 			return 0;
 		});
-		console.log(`${p.key} addon needs glibc ${versions.at(-1)?.join(".") ?? "(no versioned symbol)"} or newer`);
+		console.log(
+			`${p.key} addon needs glibc ${versions.at(-1)?.join(".") ?? "(no versioned symbol)"} or newer`,
+		);
 	}
 }
 
@@ -192,22 +164,13 @@ console.log("esm capabilities():", JSON.stringify(capabilities()));
 `;
 writeFileSync(path.join(dir, "probe.cjs"), probe);
 writeFileSync(path.join(dir, "probe.mjs"), esmProbe);
-for (const file of [
-	"probe.cjs",
-	"probe.mjs",
-]) {
-	const run = Bun.spawnSync(
-		[
-			process.execPath,
-			file,
-		],
-		{
-			cwd: dir,
-			env,
-			stdout: "pipe",
-			stderr: "pipe",
-		},
-	);
+for (const file of ["probe.cjs", "probe.mjs"]) {
+	const run = Bun.spawnSync([process.execPath, file], {
+		cwd: dir,
+		env,
+		stdout: "pipe",
+		stderr: "pipe",
+	});
 	console.log(run.stdout.toString() + run.stderr.toString());
 	if (run.exitCode !== 0) {
 		fail(`${file} exited ${run.exitCode}`);
@@ -236,17 +199,10 @@ writeFileSync(
 			strict: true,
 			noEmit: true,
 			skipLibCheck: false,
-			types: [
-				"node",
-			],
-			typeRoots: [
-				path.join(root, "node_modules", "@types").replaceAll("\\", "/"),
-			],
+			types: ["node"],
+			typeRoots: [path.join(root, "node_modules", "@types").replaceAll("\\", "/")],
 		},
-		files: [
-			"types-esm.mts",
-			"types-cjs.cts",
-		],
+		files: ["types-esm.mts", "types-cjs.cts"],
 	}),
 );
 const tsc = Bun.spawnSync(
@@ -256,12 +212,7 @@ const tsc = Bun.spawnSync(
 		"-p",
 		"tsconfig.json",
 	],
-	{
-		cwd: dir,
-		env,
-		stdout: "pipe",
-		stderr: "pipe",
-	},
+	{ cwd: dir, env, stdout: "pipe", stderr: "pipe" },
 );
 if (tsc.exitCode !== 0) {
 	console.log(tsc.stdout.toString() + tsc.stderr.toString());
