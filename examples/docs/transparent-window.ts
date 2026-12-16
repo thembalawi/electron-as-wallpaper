@@ -3,7 +3,7 @@
 import { app, BrowserWindow } from "electron";
 import { attach } from "electron-as-wallpaper";
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
 	const window = new BrowserWindow({
 		frame: false,
 		show: false,
@@ -11,7 +11,7 @@ app.whenReady().then(() => {
 		transparent: true,
 		backgroundColor: "#00000000",
 	});
-	window.loadFile("clock.html");
+	void window.loadFile("clock.html");
 	window.once("ready-to-show", () => window.showInactive());
 
 	attach(window, {

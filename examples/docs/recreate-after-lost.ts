@@ -9,7 +9,7 @@ function createWallpaper(): BrowserWindow {
 		show: false,
 		skipTaskbar: true,
 	});
-	window.loadFile("wallpaper.html");
+	void window.loadFile("wallpaper.html");
 	window.once("ready-to-show", () => window.showInactive());
 	attach(window, {
 		placement: "span",

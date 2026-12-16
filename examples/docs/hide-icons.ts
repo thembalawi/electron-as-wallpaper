@@ -3,7 +3,7 @@
 import { app } from "electron";
 import { desktopIconsVisible, setDesktopIconsVisible } from "electron-as-wallpaper";
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
 	const shown = desktopIconsVisible();
 	setDesktopIconsVisible(false);
 

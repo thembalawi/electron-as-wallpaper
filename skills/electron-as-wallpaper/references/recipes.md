@@ -12,13 +12,13 @@ Make a window the desktop wallpaper, behind the icons.
 import { app, BrowserWindow } from "electron";
 import { attach } from "electron-as-wallpaper";
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
 	const window = new BrowserWindow({
 		frame: false,
 		show: false,
 		skipTaskbar: true,
 	});
-	window.loadFile("wallpaper.html");
+	void window.loadFile("wallpaper.html");
 	window.once("ready-to-show", () => window.showInactive());
 
 	attach(window, {
@@ -38,7 +38,7 @@ Hide the desktop icons while the app runs, and give them back on quit.
 import { app } from "electron";
 import { desktopIconsVisible, setDesktopIconsVisible } from "electron-as-wallpaper";
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
 	const shown = desktopIconsVisible();
 	setDesktopIconsVisible(false);
 
@@ -62,7 +62,7 @@ const windows = monitors().map((monitor) => {
 		show: false,
 		skipTaskbar: true,
 	});
-	window.loadFile("wallpaper.html", {
+	void window.loadFile("wallpaper.html", {
 		query: {
 			monitor: monitor.device,
 		},
@@ -120,7 +120,7 @@ function createWallpaper(): BrowserWindow {
 		show: false,
 		skipTaskbar: true,
 	});
-	window.loadFile("wallpaper.html");
+	void window.loadFile("wallpaper.html");
 	window.once("ready-to-show", () => window.showInactive());
 	attach(window, {
 		placement: "span",
@@ -149,7 +149,7 @@ Show the desktop wallpaper image through the see-through parts of the page.
 import { app, BrowserWindow } from "electron";
 import { attach } from "electron-as-wallpaper";
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
 	const window = new BrowserWindow({
 		frame: false,
 		show: false,
@@ -157,7 +157,7 @@ app.whenReady().then(() => {
 		transparent: true,
 		backgroundColor: "#00000000",
 	});
-	window.loadFile("clock.html");
+	void window.loadFile("clock.html");
 	window.once("ready-to-show", () => window.showInactive());
 
 	attach(window, {

@@ -9,7 +9,7 @@ const windows = monitors().map((monitor) => {
 		show: false,
 		skipTaskbar: true,
 	});
-	window.loadFile("wallpaper.html", {
+	void window.loadFile("wallpaper.html", {
 		query: {
 			monitor: monitor.device,
 		},

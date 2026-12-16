@@ -88,7 +88,7 @@ function createWallpaper() {
 			backgroundThrottling: false,
 		},
 	});
-	paper.loadFile(path.join(dirname, "wallpaper.html"), {
+	void paper.loadFile(path.join(dirname, "wallpaper.html"), {
 		query: {
 			transparent: wanted.transparent ? "1" : "0",
 		},
@@ -262,7 +262,7 @@ wallpaper.on("lost", ({ cause }) => {
 	}
 });
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
 	createWallpaper();
 	control = new BrowserWindow({
 		width: 520,
@@ -274,7 +274,7 @@ app.whenReady().then(() => {
 			preload: path.join(dirname, "preload.cjs"),
 		},
 	});
-	control.loadFile(path.join(dirname, "control.html"));
+	void control.loadFile(path.join(dirname, "control.html"));
 	control.on("closed", () => app.quit());
 });
 

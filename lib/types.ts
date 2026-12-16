@@ -33,7 +33,7 @@ export type Placement =
 	| "keep"
 	| "span"
 	| {
-			monitor: number | string | "primary";
+			monitor: number | string;
 	  }
 	| Rect;
 

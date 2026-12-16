@@ -202,7 +202,7 @@ function eventsOf(symbol: ts.Symbol, checker: ts.TypeChecker): EventReference[] 
 }
 
 export function apiOf(entry: string): Api {
-	const config = ts.readConfigFile(join(ROOT, "tsconfig.json"), ts.sys.readFile);
+	const config = ts.readConfigFile(join(ROOT, "tsconfig.json"), (file) => ts.sys.readFile(file));
 	const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, ROOT);
 	const program = ts.createProgram(
 		[

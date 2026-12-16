@@ -1,0 +1,12 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "import", "jsx-a11y"],
+	"categories": { "correctness": "error", "suspicious": "error" },
+	"options": { "typeAware": true },
+	"rules": {
+		"typescript/no-unsafe-type-assertion": "off",
+		"unicorn/consistent-function-scoping": "off",
+		"unicorn/no-array-sort": "off",
+		"eslint/no-shadow": "off"
+	}
+}

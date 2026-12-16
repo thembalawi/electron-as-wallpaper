@@ -27,7 +27,7 @@ Bun.plugin({
 	setup(build) {
 		build.module("electron", () => ({
 			exports: {
-				BrowserWindow: class {},
+				BrowserWindow: function BrowserWindow() {},
 				app: {},
 			},
 			loader: "object",

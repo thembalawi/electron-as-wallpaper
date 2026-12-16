@@ -293,7 +293,7 @@ Where an attached window goes.
   `screen.dipToScreenRect(null, rect)`.
 
 ```ts
-type Placement = "keep" | "span" | { monitor: number | string | "primary"; } | Rect;
+type Placement = "keep" | "span" | { monitor: number | string; } | Rect;
 ```
 
 ### `Rect`
