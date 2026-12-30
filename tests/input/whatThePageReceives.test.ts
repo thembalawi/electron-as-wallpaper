@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { DEFAULT_WHEEL, newInputState, toElectronInput, wheelDeltas } from "../lib/input";
-import type { NativeInput, NativeModifiers } from "../lib/native";
+import { DEFAULT_WHEEL, newInputState, toElectronInput, wheelDeltas } from "../../lib/input";
+import type { NativeInput, NativeModifiers } from "../../lib/native";
 
 const none: NativeModifiers = { shift: false, control: false, alt: false, meta: false };
 const shift: NativeModifiers = { ...none, shift: true };
