@@ -14,8 +14,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 as-wallpaper = { version = "1.0.0", path = "../as-wallpaper" }
-napi = { version = "=3.17.0", features = ["napi6", "serde-json"] }
-napi-derive = "=3.8.0"
+napi = { version = "=3.18.0", features = ["napi6", "serde-json"] }
+napi-derive = "=3.9.0"
 serde_json = "=1.0.157"
 
 [target."cfg(windows)".dependencies.windows]
@@ -23,7 +23,7 @@ version = "=0.62.2"
 features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"]
 
 [build-dependencies]
-napi-build = "=2.7.0"
+napi-build = "=2.8.0"
 
 [profile.release]
 lto = true

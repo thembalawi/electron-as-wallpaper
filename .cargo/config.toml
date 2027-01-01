@@ -1,3 +1,7 @@
 # Static C runtime: the addon needs no Visual C++ Redistributable.
 [target.'cfg(all(windows, target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Three days. Why: most poisoned releases are found and pulled within days.
+[registry]
+global-min-publish-age = "3 days"
