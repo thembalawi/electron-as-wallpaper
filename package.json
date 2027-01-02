@@ -1,6 +1,6 @@
 {
 	"name": "electron-as-wallpaper",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"description": "Set an Electron window as the desktop wallpaper, behind the icons, with mouse and keyboard input",
 	"keywords": [
 		"desktop",
@@ -74,11 +74,11 @@
 		"electron": ">=45.0.0"
 	},
 	"optionalDependencies": {
-		"@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-linux-x64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.0",
-		"@mbalawi/electron-as-wallpaper-win32-x64": "3.0.0"
+		"@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.1",
+		"@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.1",
+		"@mbalawi/electron-as-wallpaper-linux-x64": "3.0.1",
+		"@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.1",
+		"@mbalawi/electron-as-wallpaper-win32-x64": "3.0.1"
 	},
 	"napi": {
 		"binaryName": "electron-as-wallpaper",

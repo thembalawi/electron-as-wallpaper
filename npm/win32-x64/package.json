@@ -1,6 +1,6 @@
 {
 	"name": "@mbalawi/electron-as-wallpaper-win32-x64",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"description": "Prebuilt native addon of electron-as-wallpaper, the win32-x64 build",
 	"homepage": "https://mbalawi.com/electron-as-wallpaper",
 	"bugs": {

@@ -1,4 +1,4 @@
-# electron-as-wallpaper 3.0.0 recipes
+# electron-as-wallpaper 3.0.1 recipes
 
 Complete samples, each compiled against the library. Call everything from Electron's main process.
 

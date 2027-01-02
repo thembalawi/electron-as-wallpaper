@@ -15,11 +15,11 @@
         "typescript": "7.1.2",
       },
       "optionalDependencies": {
-        "@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.0",
-        "@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.0",
-        "@mbalawi/electron-as-wallpaper-linux-x64": "3.0.0",
-        "@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.0",
-        "@mbalawi/electron-as-wallpaper-win32-x64": "3.0.0",
+        "@mbalawi/electron-as-wallpaper-darwin-arm64": "3.0.1",
+        "@mbalawi/electron-as-wallpaper-darwin-x64": "3.0.1",
+        "@mbalawi/electron-as-wallpaper-linux-x64": "3.0.1",
+        "@mbalawi/electron-as-wallpaper-win32-arm64": "3.0.1",
+        "@mbalawi/electron-as-wallpaper-win32-x64": "3.0.1",
       },
       "peerDependencies": {
         "electron": ">=45.0.0",

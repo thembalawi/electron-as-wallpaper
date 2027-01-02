@@ -1,4 +1,4 @@
-# electron-as-wallpaper 3.0.0 API
+# electron-as-wallpaper 3.0.1 API
 
 Everything is exported from `electron-as-wallpaper` and runs in Electron's main process. Event payloads are in [events.md](events.md).
 

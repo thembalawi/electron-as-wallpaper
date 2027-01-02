@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "as-wallpaper"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "block2",
  "dispatch2",
@@ -70,7 +70,7 @@ dependencies = [
 
 [[package]]
 name = "electron-as-wallpaper"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "as-wallpaper",
  "napi",

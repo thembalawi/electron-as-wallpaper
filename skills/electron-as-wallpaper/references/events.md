@@ -1,4 +1,4 @@
-# electron-as-wallpaper 3.0.0 events
+# electron-as-wallpaper 3.0.1 events
 
 Wallpaper events. Listeners run on the main process thread.
 

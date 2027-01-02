@@ -6,7 +6,7 @@ license: MIT
 
 # electron-as-wallpaper
 
-Puts an Electron `BrowserWindow` behind the desktop icons as the desktop wallpaper, on one monitor or all of them, with mouse and keyboard input, visibility events and recovery. This skill describes version 3.0.0; it needs Electron 45 or newer.
+Puts an Electron `BrowserWindow` behind the desktop icons as the desktop wallpaper, on one monitor or all of them, with mouse and keyboard input, visibility events and recovery. This skill describes version 3.0.1; it needs Electron 45 or newer.
 
 electron-as-wallpaper ships prebuilt for Windows 10 (22H2) and Windows 11 on x64 and Arm64, for Linux x64 with X11 or XWayland, and for macOS on Apple silicon and Intel.
 

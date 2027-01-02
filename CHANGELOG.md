@@ -6,6 +6,11 @@ All notable changes to electron-as-wallpaper are documented here. The format fol
 
 The release workflow creates a GitHub Release for each version it publishes; a version published by hand is tagged by hand.
 
+## 3.0.1 - 2027-01-02
+
+- Windows: a wallpaper no longer counts as hidden by a fullscreen app when Windows only reports one, as it does for overlays and its own fullscreen surfaces, and for a while after they close. The window in front must fill its monitor.
+- Built on `as-wallpaper` 1.0.1.
+
 ## 3.0.0 - 2026-12-16
 
 - Rewritten on the Rust core `as-wallpaper`, shared with `tauri-plugin-wallpaper`. The native addon ships prebuilt in five platform packages, `@mbalawi/electron-as-wallpaper-<key>`, optional dependencies of the main package: one per `process.platform` and `process.arch` pair the loader lists in its error message. One of them links against glibc 2.31, the glibc Chromium builds against. Installing compiles nothing and needs no Rust, so `electron-rebuild` and any rebuild step for this package can go.

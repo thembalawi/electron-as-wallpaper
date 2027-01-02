@@ -1,6 +1,6 @@
 [package]
 name = "electron-as-wallpaper"
-version = "3.0.0"
+version = "3.0.1"
 authors = ["mbalawi (https://mbalawi.com)"]
 description = "Native addon of electron-as-wallpaper: napi-rs bindings to the as-wallpaper core"
 repository = "https://github.com/thembalawi/electron-as-wallpaper"
@@ -13,7 +13,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-as-wallpaper = { version = "1.0.0", path = "../as-wallpaper" }
+as-wallpaper = { version = "1.0.1", path = "../as-wallpaper" }
 napi = { version = "=3.18.0", features = ["napi6", "serde-json"] }
 napi-derive = "=3.9.0"
 serde_json = "=1.0.157"
