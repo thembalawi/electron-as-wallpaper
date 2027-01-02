@@ -56,8 +56,8 @@
 		"check-pack": "bun scripts/check-pack.ts target/pack",
 		"install-check": "bun scripts/install-check.ts",
 		"check:rust": "cargo clippy --all-targets -- -D warnings && cargo test",
-		"check:js": "bun run build:native && bun run typecheck && bun run lint && bun run build && bun test && bun run smoke && bun run pack:all && bun run check-pack && bun run install-check",
-		"verify": "cargo fmt --all --check && bun run check:rust && bun run check:js",
+		"check:js": "bun run build:native && bun run typecheck && bun run build && bun test && bun run smoke && bun run pack:all && bun run check-pack && bun run install-check",
+		"verify": "cargo fmt --all --check && bun run check:rust && bun run lint && bun run check:js",
 		"prepublishOnly": "bun run build"
 	},
 	"devDependencies": {

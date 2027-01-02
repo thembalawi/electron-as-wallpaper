@@ -44,10 +44,10 @@ Electron addon: a BrowserWindow as the desktop wallpaper. A Rust addon (napi-rs,
 
 A test exists only for behaviour that is hard to get right and breaks without anyone noticing. It lives in `tests/<area>/`, one suite per behaviour, named for what it proves; a Rust unit test stays in its module.
 
-`bun run verify` runs everything in order, and each step must exit 0: `cargo fmt --all --check`, `bun run check:rust` (Clippy with warnings as errors, `cargo test`), then `bun run check:js`:
+`bun run verify` runs everything in order, and each step must exit 0: `cargo fmt --all --check`, `bun run check:rust` (Clippy with warnings as errors, `cargo test`), `bun run lint` (type-aware Oxlint, then Oxfmt's check), then `bun run check:js`:
 
 - `bun run build:native`: release builds of this host's platform packages into `npm/<key>/`.
-- `bun run typecheck` (`lib/`, `tests/`, `scripts/`, then `examples/docs/`), `bun run lint` (type-aware Oxlint, then Oxfmt's check), `bun run build`, `bun test`.
+- `bun run typecheck` (`lib/`, `tests/`, `scripts/`, then `examples/docs/`), `bun run build`, `bun test`.
 - `bun run smoke`: loads this system's addon and the built bundle in Bun, with read-only calls.
 - `bun run pack:all`, `bun run check-pack`: tarballs in `target/pack/`, each checked for every file `exports`, `main`, `types` and `files` name, `README.md` and `LICENSE`, and no source map or stray `.node` file.
 - `bun run install-check`: installs the tarballs into an empty folder with Rust off `PATH`, loads the library as CommonJS and ESM, and type-checks its declarations under Node resolution.
@@ -56,5 +56,5 @@ Run `cargo fmt --all` and `bun run fix` last, after every edit.
 
 ## CI and release
 
-- `.github/workflows/ci.yml` runs `check:rust` and `check:js` on each system the packages ship for, on Rust 1.93.0 (`rust-version`) and stable, with the core's `main` checked out beside the repo. The linux-x64 addon is built in an `ubuntu:20.04` container and fails when it asks for a glibc symbol newer than 2.31. The `ci` job is the required check.
+- `.github/workflows/ci.yml` runs `check:rust` and `check:js` on each system the packages ship for, on Rust 1.93.0 (`rust-version`) and stable, with the core's `main` checked out beside the repo, and `lint` once, on Windows. The linux-x64 addon is built in an `ubuntu:20.04` container and fails when it asks for a glibc symbol newer than 2.31. The `ci` job is the required check.
 - `.github/workflows/release.yml` runs on a push to `main` that changes the version of all six packages, with its `## <version> - <date>` section in `CHANGELOG.md`. It builds the five addons on the core's tag `v<core version>`, waits for approval on the `npm` environment, publishes the packages npm lacks through trusted publishing with provenance, then tags `v<version>` and creates the GitHub Release.

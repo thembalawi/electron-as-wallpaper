@@ -69,6 +69,12 @@ jobs:
         run: bun run check:rust
         timeout-minutes: 15
 
+      # Here and not in the Linux job: the type-aware linter needs a newer glibc than that container has.
+      - name: Lint
+        if: matrix.toolchain == 'stable'
+        run: bun run lint
+        timeout-minutes: 3
+
       - name: Build, test and pack
         run: bun run check:js
         timeout-minutes: 25
